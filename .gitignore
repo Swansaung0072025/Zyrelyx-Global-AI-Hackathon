@@ -49,3 +49,4 @@ runs/
 # Logs
 logs/
 *.log
+.fresh-venv
