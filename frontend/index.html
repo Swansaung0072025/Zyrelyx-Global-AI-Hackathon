@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProofGrid — Proof-Carrying Agent Execution</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; color: var(--foreground, #111); background: var(--card, #fff); }
+  :root { --foreground: #0f172a; --muted-foreground: #475569; --accent: #2563eb; --border: #e2e8f0; --card: #ffffff; }
+  header { border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; gap: 16px; background: var(--card); }
+  h1 { font-size: 16px; margin: 0; letter-spacing: -0.4px; }
+  .tag { color: var(--muted-foreground); font-size: 12px; }
+  .tag strong { color: var(--foreground); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px; display: grid; gap: 24px; grid-template-columns: 1fr; }
+  @media (min-width: 700px) { main { grid-template-columns: 320px 1fr; } }
+  section { border: 1px solid var(--border); border-radius: 10px; padding: 18px; background: var(--card); }
+  h2 { font-size: 15px; margin: 0 0 12px 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  label { display: block; font-size: 13px; color: var(--muted-foreground); margin: 8px 0 4px; }
+  input[type=text], input[type=url], select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+  button { font-size: 14px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  button.danger { color: #b91c1c; }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  .row { display: grid; gap: 10px; grid-template-columns: 1fr; }
+  @media (min-width: 560px) { .row { grid-template-columns: 1fr 1fr; } }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 100px; border: 1px solid var(--border); color: var(--muted-foreground); margin-right: 6px; }
+  .badge.ok { border-color: #15803d; color: #15803d; }
+  .badge.bad { border-color: #b91c1c; color: #b91c1c; }
+  .badge.pending { border-color: #d97706; color: #92400e; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li.task { border-bottom: 1px solid var(--border); padding: 10px 0; font-size: 13px; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted-foreground); word-break: break-all; }
+  pre { font-size: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow: auto; max-height: 300px; margin: 8px 0 0; }
+  #status { font-size: 13px; color: var(--muted-foreground); min-height: 20px; }
+  .hidden { display: none !important; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+  .stat .n { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--muted-foreground); }
+  textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div style="font-weight: 700; letter-spacing: -0.5px;">ProofGrid</div>
+  <span class="tag">Proof-carrying agent execution · release-readiness platform</span>
+  <div style="margin-left: auto; font-size: 12px; color: var(--muted-foreground);" id="health">checking deployment…</div>
+</header>
+<main>
+  <section class="hidden" id="shell">
+    <div class="row">
+      <div>
+        <label>Workspace</label>
+        <select id="workspace"></select>
+      </div>
+      <div>
+        <label style="display:block">New workspace</label>
+        <div style="display:flex; gap: 6px;">
+          <input type="text" id="wsName" placeholder="workspace name">
+          <button class="primary small" id="createWs">Create</button>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Project source (local path or ZIP upload)</label>
+        <div style="display:flex; gap: 6px; align-items: center;">
+          <input type="text" id="projPath" placeholder="/abs/path/to/project">
+          <input type="file" id="projZip" accept=".zip">
+        </div>
+      </div>
+      <div>
+        <label style="display:block">Project name</label>
+        <input type="text" id="projName" value="submitted-project">
+        <button class="primary" id="addProject" style="margin-top: 16px;">Add project</button>
+      </div>
+    </div>
+    <div id="projStatus" style="font-size: 12px; color: var(--muted-foreground); min-height: 18px;"></div>
+    <div style="margin-top: 10px;">
+      <button class="primary" id="runBtn" disabled>Run release-readiness workflow</button>
+      <button class="small" id="cancelBtn" style="margin-left: 8px;">Cancel</button>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <section>
+    <h2>Workflow execution</h2>
+    <div id="workflowView" class="hidden">
+      <div class="grid3">
+        <div class="stat"><div class="n" id="statTasks">0</div><div class="l">tasks</div></div>
+        <div class="stat"><div class="n" id="statVerified">0</div><div class="l">verified</div></div>
+        <div class="stat"><div class="n" id="statDecision">—</div><div class="l">decision</div></div>
+      </div>
+      <ul id="taskList"></ul>
+      <div id="approvalArea" class="hidden" style="margin-top: 10px;">
+        <p>Release publish requires human approval.</p>
+        <button class="primary" id="approveBtn">Approve release</button>
+        <button class="danger small" id="rejectBtn">Reject</button>
+      </div>
+      <div id="reportArea" class="hidden" style="margin-top: 10px;">
+        <h3 style="font-size: 14px; margin: 0 0 8px;">Release decision report</h3>
+        <pre id="reportJson"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Evidence explorer</h2>
+    <div id="evidenceList">Run a workflow to see evidence artifacts.</div>
+  </section>
+
+  <section>
+    <h2>Execution log (events)</h2>
+    <div id="eventLog" class="mono" style="white-space: pre-wrap; font-size: 12px;"></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
