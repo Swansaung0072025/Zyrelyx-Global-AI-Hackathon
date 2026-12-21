@@ -241,6 +241,12 @@ class WorkflowEngine:
         tasks = {t.id: t for t in self.session.query(Task).filter_by(workflow_id=workflow.id).all()}
         outputs: dict[str, dict[str, Any]] = {}
         logical_outputs: dict[str, dict[str, Any]] = {}
+        # seed outputs from already-decided tasks so a resumed workflow can
+        # aggregate results produced before the interruption
+        for t in tasks.values():
+            if t.status in {TASK_STATUS_EXECUTED, TASK_STATUS_VERIFIED, TASK_STATUS_REJECTED} and t.output:
+                outputs[t.id] = t.output or {}
+                logical_outputs[(t.input or {}).get("_logical_id", t.id)] = t.output or {}
         cancelled = False
 
         for task_id in order:
@@ -249,6 +255,9 @@ class WorkflowEngine:
                 self.session.add(tasks[task_id])
                 continue
             task = tasks[task_id]
+            if task.status in {TASK_STATUS_EXECUTED, TASK_STATUS_VERIFIED, TASK_STATUS_REJECTED,
+                               TASK_STATUS_FAILED, TASK_STATUS_CANCELLED}:
+                continue  # resume does not repeat already-decided work
             logical = (task.input or {}).get("_logical_id", task_id)
             task.status = "running"
             task.started_at = _iso()
@@ -318,6 +327,79 @@ class WorkflowEngine:
                 # the agent did its work; the verdict is recorded, not the task.
                 task.status = completion.status
             task.output = completion.output
+            if task.agent_name == "release_decision":
+                report = (completion.output or {}).get("report", {})
+                if report.get("requires_human_approval"):
+                    existing = self.session.query(Approval).filter_by(
+                        workflow_id=workflow.id, action="release_publish").first()
+                    gate_cleared = False
+                    if existing is not None and existing.status == "approved":
+                        gate_cleared = True  # gate already cleared by a previous human decision
+                    elif existing is not None and existing.status == "rejected":
+                        task.status = TASK_STATUS_FAILED
+                        task.error = "release publish rejected by human approval gate"
+                        workflow.status = WORKFLOW_BLOCKED
+                        break
+                    elif existing is not None:
+                        # pending: still awaiting a human decision
+                        task.status = TASK_STATUS_AWAITING_APPROVAL
+                        task.output = completion.output
+                        task.finished_at = _iso()
+                        task.retry_count += 1
+                        self.session.add(task)
+                        self.session.commit()
+                        self.event_log.append(workflow.id, "workflow.blocked_for_approval",
+                                              {"action": "release_publish"})
+                        workflow.status = WORKFLOW_BLOCKED
+                        break
+                    else:
+                        from datetime import datetime, timezone
+                        approval = Approval(
+                            workflow_id=workflow.id, action="release_publish", status="pending",
+                            requested_by="orchestrator", decided_by=None, decided_at=None,
+                        )
+                        self.session.add(approval)
+                        self.session.commit()
+                        self.event_log.append(workflow.id, "approval.requested",
+                                              {"action": "release_publish"})
+                    if not gate_cleared:
+                        if approve_action is not None:
+                            decision = bool(approve_action("release_publish", str(completion.output)))
+                        elif config.demo_mode:
+                            decision = True
+                        else:
+                            decision = None
+                        if decision is True:
+                            ap = self.session.query(Approval).filter_by(
+                                workflow_id=workflow.id, action="release_publish").first()
+                            ap.status = "approved"; ap.decided_by = "demo_auto"
+                            from datetime import datetime as _dt
+                            ap.decided_at = _dt.now(_dt.timezone.utc).isoformat()
+                            self.session.add(ap); self.session.commit()
+                            task.status = TASK_STATUS_EXECUTED
+                            continue
+                        if decision is False:
+                            ap = self.session.query(Approval).filter_by(
+                                workflow_id=workflow.id, action="release_publish").first()
+                            ap.status = "rejected"; ap.decided_by = "demo_auto"
+                            from datetime import datetime as _dt
+                            ap.decided_at = _dt.now(_dt.timezone.utc).isoformat()
+                            self.session.add(ap); self.session.commit()
+                            task.status = TASK_STATUS_FAILED
+                            task.error = "release publish rejected by human approval gate"
+                            workflow.status = WORKFLOW_BLOCKED
+                            break
+                        # decision is None: await human decision via /approve
+                        task.status = TASK_STATUS_AWAITING_APPROVAL
+                        task.output = completion.output
+                        task.finished_at = _iso()
+                        task.retry_count += 1
+                        self.session.add(task)
+                        self.session.commit()
+                        self.event_log.append(workflow.id, "workflow.blocked_for_approval",
+                                              {"action": "release_publish"})
+                        workflow.status = WORKFLOW_BLOCKED
+                        break
             task.finished_at = _iso()
             task.retry_count += 1
             self.session.add(task)
@@ -467,18 +549,19 @@ class WorkflowEngine:
         self.session.add(approval)
         # unblock the awaiting task
         for t in self.session.query(Task).filter_by(workflow_id=workflow.id, status=TASK_STATUS_AWAITING_APPROVAL).all():
-            t.status = TASK_STATUS_EXECUTED if decision else TASK_STATUS_FAILED
-            t.finished_at = _iso()
+            if decision:
+                t.status = "running"
+                t.finished_at = None
+                t.error = None
+            else:
+                t.status = TASK_STATUS_FAILED
+                t.finished_at = _iso()
+                t.error = "release publish rejected by human approval gate"
             t.output = {"approval": {"status": approval.status, "decided_by": decided_by}}
             self.session.add(t)
         self.session.commit()
         self.event_log.append(workflow.id, "approval.decided", {"action": action, "status": approval.status})
         if decision:
-            # resume engine on blocked workflow
-            workflow.status = WORKFLOW_RUNNING
-            workflow.updated_at = _iso()
-            self.session.add(workflow)
-            self.session.commit()
             return self.run_workflow(workflow_id)
         workflow.status = WORKFLOW_FAILED
         workflow.updated_at = _iso()

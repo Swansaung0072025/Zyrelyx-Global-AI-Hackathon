@@ -28,7 +28,7 @@ from proofgrid.api.schemas import (
     WorkspaceOut,
 )
 from proofgrid.core.config import config
-from proofgrid.db.session import get_session, session_local
+from proofgrid.db.session import get_engine, session_local, init_engine
 from proofgrid.db.models import Project, Task, User, Workflow, Workspace, Approval, Evidence
 from proofgrid.orchestration.engine import (
     WORKFLOW_BLOCKED,
@@ -39,7 +39,7 @@ from proofgrid.orchestration.engine import (
     WorkflowEngine,
 )
 
-BASE_DIR = Path(__file__).resolve().parents[2]
+BASE_DIR = Path(__file__).resolve().parents[3]
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 app = FastAPI(title="ProofGrid", version="0.1.0")
@@ -219,6 +219,7 @@ async def upload_archive(file: UploadFile = File(...)):
         raise HTTPException(status_code=413, detail="file too large")
     dest.write_bytes(data)
     return {"saved_path": str(dest), "bytes": len(data)}
+@app.get("/evidence/{workflow_id}/{kind}")
 def get_evidence(workflow_id: str, kind: str, db: Db):
     row = (
         db.query(Evidence)

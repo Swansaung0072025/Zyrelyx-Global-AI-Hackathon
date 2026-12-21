@@ -115,9 +115,9 @@ class Agent(ABC):
         return {
             "name": self.name,
             "purpose": self.purpose,
-            "tools": self.tools,
-            "permissions": self.permissions,
+            "tools": list(self.__dict__.get("tools") or self.tools or []),
+            "permissions": list(self.__dict__.get("permissions") or []),
             "timeout_seconds": self.timeout_seconds,
             "max_tool_calls": self.max_tool_calls,
-            "success_conditions": self.success_conditions,
+            "success_conditions": list(self.success_conditions),
         }
