@@ -1,0 +1,51 @@
+# ProofGrid — Python application
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+sdist/
+wheelhouse/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config (secrets never committed)
+.env
+.env.local
+.env.*.local
+
+# Runtime state
+data/
+runs/
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
