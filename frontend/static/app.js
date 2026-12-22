@@ -198,8 +198,25 @@ async function loadEvidence(id) {
   container.innerHTML = "";
   for (const e of rows) {
     const div = document.createElement("div");
-    div.style = "border-bottom: 1px solid var(--border); padding: 6px 0; font-size: 12px;";
-    div.innerHTML = `<div style="font-weight:600">${e.kind}</div><div class="mono">${e.ref_path}</div><div class="mono">${e.content_hash || ""}</div>`;
+    div.style = "border-bottom: 1px solid var(--border); padding: 6px 0; font-size: 12px; display: flex; justify-content: space-between; align-items: center;";
+    const info = document.createElement("div");
+    const kindDiv = document.createElement("div");
+    kindDiv.style.fontWeight = "600";
+    kindDiv.textContent = e.kind;
+    const hashDiv = document.createElement("div");
+    hashDiv.className = "mono";
+    hashDiv.textContent = e.content_hash || "";
+    info.appendChild(kindDiv);
+    info.appendChild(hashDiv);
+    const actions = document.createElement("div");
+    const dl = document.createElement("a");
+    dl.textContent = "⬇ Download";
+    dl.href = `/evidence/${id}/${e.kind}`;
+    dl.target = "_blank";
+    dl.className = "small";
+    actions.appendChild(dl);
+    div.appendChild(info);
+    div.appendChild(actions);
     container.appendChild(div);
   }
 }
