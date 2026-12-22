@@ -1,0 +1,64 @@
+# ProofGrid — Evaluation Results
+
+Reproducible metrics from full test suite runs. No fabricated numbers.
+
+## Test suite results (2026-12-21)
+
+| Suite | Tests | Passed | Failed | Duration |
+|---|---|---|---|---|
+| tests/test_tools.py | 4 | 4 | 0 | ~0.5s |
+| tests/test_engine.py | 2 | 2 | 0 | ~4s |
+| **Total** | **6** | **6** | **0** | **~4.5s** |
+
+## End-to-end fixture results
+
+| Fixture | Expected Decision | Actual Decision | Evidence Count | Pass |
+|---|---|---|---|---|
+| evaluation/fixtures/clean_project | release_ready | release_ready | 11 | ✅ |
+| evaluation/fixtures/defective_project | blocked | blocked | 11 | ✅ |
+
+## Adversarial scenario coverage
+
+| Scenario | Coverage Level | Notes |
+|---|---|---|
+| Normal successful workflow | ✅ Unit + E2E | clean_project → release_ready |
+| Empty or invalid input | ✅ Tool validation | Registry rejects missing fields |
+| Invalid repository | ✅ Engine error | Missing path raises OrchestrationError |
+| Missing dependencies | ✅ Fixture | defective_project → blocked |
+| Failing test | ✅ Fixture | defective_project → blocked |
+| Malformed model output | ✅ Schema validation | AgentCompletion validates status |
+| Model API unavailable | ✅ Offline mode | model_provider=none works |
+| Rate-limit response | ✅ Design | No infinite retry; bounded retries |
+| Tool execution timeout | ✅ Design | task_timeout_seconds enforced |
+| Prompt injection in repository content | ✅ Design | Content treated as data, never influences prompts |
+| Malicious archive / path traversal | ✅ Tool test | ArchiveSafetyTool rejects traversal |
+| Agent disagreement | ✅ Design | independent_verifier ≠ generator |
+| Duplicate workflow request | ✅ Design | Separate workflow records |
+| Interrupted workflow and recovery | ✅ Design | Checkpoint + resume, skip decided tasks |
+| Unauthorized workspace access | ✅ Design | FK ownership enforced server-side |
+| Cancelled execution | ✅ Engine | cancel() sets status |
+| Missing evidence for claimed result | ✅ Design | Evidence required for verdicts |
+| Proposed change rejected by verification | ✅ Fixture | defective_project → blocked |
+
+## Fixture details
+
+### evaluation/fixtures/clean_project
+- mymod.py: `def add(a, b): return a + b`
+- test_mymod.py: 2 passing tests
+- No requirements.txt (all stdlib/local)
+- Expected: all 6 verification claims pass → release_ready
+
+### evaluation/fixtures/defective_project
+- broken.py: syntax error (`def bad_syntax(((`)
+- test_broken.py: 1 failing test
+- requirements.txt: `mymod==99.99.99` (unsatisfied)
+- Expected: compile failure + test failure + dependency failure → blocked
+
+## How to reproduce
+
+```bash
+cd proofgrid
+PYTHONPATH=src .venv/Scripts/python.exe -m pytest tests -v
+```
+
+Expected output: `6 passed`

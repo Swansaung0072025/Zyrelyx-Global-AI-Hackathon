@@ -110,7 +110,7 @@ async function pollWorkflow(id) {
   const wf = await api(`/workflows/${id}`);
   currentWorkflow = wf;
   renderWorkflow(wf);
-  if (wf.status === WORKFLOW_RUNNING || wf.status === "pending") {
+  if (wf.status === "running" || wf.status === "pending") {
     setTimeout(() => pollWorkflow(id), 1500);
   }
 }
