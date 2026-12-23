@@ -1,46 +1,28 @@
 #!/usr/bin/env bash
-# ProofGrid — deployment script
-# Usage: ./deploy.sh [port]
-# Deploys ProofGrid locally with an optional Cloudflare tunnel for public access.
+# ProofGrid — local run script
+# Usage: ./deploy.sh [port] [host]
+# Starts the FastAPI app; the SQLite schema is created automatically.
 
 set -euo pipefail
 
 PROOFGRID_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT="${1:-8137}"
+HOST="${2:-127.0.0.1}"
+cd "$PROOFGRID_DIR"
 
-echo "=== ProofGrid Deployment ==="
-echo "Directory: $PROOFGRID_DIR"
-echo "Port: $PORT"
-echo ""
-
-# 1. Verify virtual environment
-if [ ! -d "$PROOFGRID_DIR/.venv" ]; then
-  echo "Creating virtual environment..."
-  cd "$PROOFGRID_DIR"
-  uv venv
-  uv pip install -e . --no-deps
+if [ -x ".venv/bin/python" ]; then
+  PY=".venv/bin/python"
+elif [ -x ".venv/Scripts/python.exe" ]; then
+  PY=".venv/Scripts/python.exe"
+else
+  echo "No virtual environment found. Create one first:"
+  echo "  python3 -m venv .venv && .venv/bin/pip install -e ."
+  exit 1
 fi
 
-# 2. Initialize database
-echo "Initializing database..."
-cd "$PROOFGRID_DIR"
-DATABASE_URL="sqlite:///./data/proofgrid.sqlite" .venv/Scripts/python.exe -m proofgrid.cli db init
+export DATABASE_URL="${DATABASE_URL:-sqlite:///./data/proofgrid.sqlite}"
+export PROOFGRID_DEMO_MODE="${PROOFGRID_DEMO_MODE:-1}"
 
-# 3. Start server
-echo "Starting ProofGrid server on port $PORT..."
-cd "$PROOFGRID_DIR"
-PROOFGRID_DEMO_MODE=1 DATABASE_URL="sqlite:///./data/proofgrid.sqlite" \
-  .venv/Scripts/python.exe -m uvicorn proofgrid.api.app:app --port "$PORT" &
-SERVER_PID=$!
-
-echo "Server PID: $SERVER_PID"
-echo ""
-echo "ProofGrid is running at: http://127.0.0.1:$PORT"
-echo "Health check: http://127.0.0.1:$PORT/health"
-echo ""
-echo "To expose publicly via Cloudflare tunnel:"
-echo "  cloudflared tunnel --url http://127.0.0.1:$PORT"
-echo ""
-echo "Press Ctrl+C to stop the server."
-
-wait $SERVER_PID
+echo "Starting ProofGrid on http://$HOST:$PORT (database: $DATABASE_URL)"
+echo "Health check: http://$HOST:$PORT/health"
+exec "$PY" -m uvicorn proofgrid.api.app:app --host "$HOST" --port "$PORT"

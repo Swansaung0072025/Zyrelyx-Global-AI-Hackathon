@@ -25,13 +25,16 @@ jobs:
       - name: Install dependencies
         run: |
           uv venv
-          uv pip install -e . --no-deps
+          uv pip install -e .
       - name: Run tests
         run: |
-          PYTHONPATH=src uv run pytest tests -v
+          PYTHONPATH=src uv run --no-project pytest tests -q -p no:warnings
+      - name: Run evaluation harness
+        run: |
+          PYTHONPATH=src uv run --no-project python evaluation/run_eval.py
       - name: Run smoke test
         run: |
-          PYTHONPATH=src uv run python smoke_test.py
+          PYTHONPATH=src uv run --no-project python smoke_test.py
 
   lint:
     runs-on: ubuntu-latest
