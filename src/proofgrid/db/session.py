@@ -67,5 +67,8 @@ def get_session() -> Iterator[Session]:
 
 
 def create_all() -> None:
+    # Import models so their tables are registered on Base.metadata.
+    from proofgrid.db import models  # noqa: F401
+
     engine = get_engine()
     Base.metadata.create_all(bind=engine)

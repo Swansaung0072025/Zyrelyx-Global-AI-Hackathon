@@ -23,7 +23,7 @@ sys.path.insert(0, "src")
 
 from fastapi.testclient import TestClient
 from proofgrid.api.app import app
-from proofgrid.db.session import init_engine, session_local, Base
+from proofgrid.db.session import init_engine, session_local, Base, get_engine
 from proofgrid.db.models import User, Workspace, Project
 from proofgrid.orchestration.engine import WorkflowEngine
 
@@ -33,7 +33,7 @@ def _fresh_db():
     if os.path.exists(db_path):
         os.remove(db_path)
     init_engine(f"sqlite:///{db_path}")
-    Base.metadata.create_all(bind=init_engine())
+    Base.metadata.create_all(bind=get_engine())
     SessionLocal = session_local()
     return SessionLocal()
 

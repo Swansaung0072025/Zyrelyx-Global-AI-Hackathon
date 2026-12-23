@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import uuid
 import zipfile
 from collections import deque
 from pathlib import Path
@@ -29,6 +31,7 @@ from proofgrid.core.config import config
 from proofgrid.core.events import ExecutionLog
 from proofgrid.db.models import (
     Approval,
+    Event,
     Evidence,
     Project,
     Task,
@@ -109,6 +112,16 @@ class WorkflowEngine:
     def _runs_dir() -> Path:
         return Path("data") / "runs"
 
+    def _emit(self, workflow_id: str, type: str, payload: dict[str, Any] | None = None) -> None:
+        """Record an execution event in the JSONL log and the database."""
+        payload = payload or {}
+        self.event_log.append(workflow_id, type, payload)
+        try:
+            self.session.add(Event(workflow_id=workflow_id, type=type, payload=payload))
+            self.session.commit()
+        except Exception:  # noqa: BLE001 - event persistence must not crash the run
+            self.session.rollback()
+
     # ---------------- public API ----------------
 
     def create_workspace(self, user_email: str, name: str) -> Workspace:
@@ -122,23 +135,79 @@ class WorkflowEngine:
         self.session.commit()
         return workspace
 
+    def _resolve_allowed_source(self, source: str) -> Path:
+        """Resolve a source path and require it to live under an allowed root."""
+        if not source:
+            raise OrchestrationError("source_path required")
+        resolved = Path(source).resolve()
+        roots = [Path(r).resolve() for r in config.allowed_source_roots]
+        if not any(resolved == root or root in resolved.parents for root in roots):
+            raise OrchestrationError(
+                "source path is outside the allowed source roots "
+                f"({', '.join(str(r) for r in roots)})"
+            )
+        return resolved
+
+    @staticmethod
+    def _safe_extract(archive: Path, dest: Path) -> None:
+        """Extract a zip member by member, rejecting traversal, links and bombs."""
+        dest.mkdir(parents=True, exist_ok=False)
+        dest_root = dest.resolve()
+        try:
+            with zipfile.ZipFile(archive) as zf:
+                infos = zf.infolist()
+                if len(infos) > 10000:
+                    raise OrchestrationError("archive has too many entries")
+                total = 0
+                for info in infos:
+                    name = info.filename
+                    if name.endswith("/"):
+                        continue
+                    if "\\" in name or name.startswith("/") or ".." in Path(name).parts:
+                        raise OrchestrationError("archive contains an unsafe path")
+                    mode = (info.external_attr >> 16) & 0o170000
+                    if mode == 0o120000:
+                        raise OrchestrationError("archive contains a symbolic link")
+                    total += info.file_size
+                    if total > 100 * 1024 * 1024:
+                        raise OrchestrationError("archive expands beyond the 100 MB limit")
+                    target = (dest_root / name).resolve()
+                    if dest_root not in target.parents:
+                        raise OrchestrationError("archive entry escapes the project directory")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info) as src, target.open("wb") as out:
+                        shutil.copyfileobj(src, out, length=1024 * 1024)
+        except Exception:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+
     def create_project(
         self, workspace: Workspace, name: str, source: str, kind: str
     ) -> Project:
         """Copy an uploaded archive or project path into an isolated workspace directory."""
+        if kind not in {"path", "archive"}:
+            raise OrchestrationError("unsupported project kind")
+        source_path = self._resolve_allowed_source(source)
         runs = self._runs_dir() / f"project_{workspace.id}"
         runs.mkdir(parents=True, exist_ok=True)
-        dest = runs / f"proj_{name.replace(' ', '_')}"
-        if dest.exists():
-            shutil.rmtree(dest)
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:40] or "project"
+        dest = runs / f"proj_{safe_name}_{uuid.uuid4().hex[:8]}"
         if kind == "archive":
-            safety = ArchiveSafetyTool().execute(archive_path=source)
+            if not source_path.is_file():
+                raise OrchestrationError("archive not found")
+            safety = ArchiveSafetyTool().execute(archive_path=str(source_path))
             if not safety.ok or not (safety.data or {}).get("safe"):
                 raise OrchestrationError(f"archive failed safety check: {(safety.data or {}).get('traversal_risk') or (safety.data or {}).get('bomb_risk') or safety.error}")
-            with zipfile.ZipFile(source) as zf:
-                zf.extractall(dest)
+            self._safe_extract(source_path, dest)
         else:
-            shutil.copytree(source, dest, ignore=shutil.ignore_patterns(".git", "__pycache__", ".venv", "node_modules"))
+            if not source_path.is_dir():
+                raise OrchestrationError("project path not found or not a directory")
+            shutil.copytree(
+                source_path,
+                dest,
+                ignore=shutil.ignore_patterns(".git", "__pycache__", ".venv", "node_modules"),
+                symlinks=False,
+            )
         project = Project(workspace_id=workspace.id, name=name, kind=kind, source_path=str(dest))
         self.session.add(project)
         self.session.commit()
@@ -198,7 +267,7 @@ class WorkflowEngine:
             task.input["depends_on"] = [logical_to_db[d] for d in spec.get("depends_on", []) if d in logical_to_db]
             self.session.add(task)
         self.session.commit()
-        self.event_log.append(workflow.id, "workflow.created", {"task_count": len(definition["tasks"])})
+        self._emit(workflow.id, "workflow.created", {"task_count": len(definition["tasks"])})
         return workflow
 
     def _topological_order(self, workflow: Workflow) -> list[str]:
@@ -235,7 +304,7 @@ class WorkflowEngine:
         workflow.updated_at = _iso()
         self.session.add(workflow)
         self.session.commit()
-        self.event_log.append(workflow.id, "workflow.started", {})
+        self._emit(workflow.id, "workflow.started", {})
 
         order = self._topological_order(workflow)
         tasks = {t.id: t for t in self.session.query(Task).filter_by(workflow_id=workflow.id).all()}
@@ -263,7 +332,7 @@ class WorkflowEngine:
             task.started_at = _iso()
             self.session.add(task)
             self.session.commit()
-            self.event_log.append(workflow.id, "task.started", {"task_id": task_id, "agent": task.agent_name})
+            self._emit(workflow.id, "task.started", {"task_id": task_id, "agent": task.agent_name})
 
             agent = get_agent(task.agent_name)
             if agent is None:
@@ -339,6 +408,8 @@ class WorkflowEngine:
                         task.status = TASK_STATUS_FAILED
                         task.error = "release publish rejected by human approval gate"
                         workflow.status = WORKFLOW_BLOCKED
+                        self.session.add(task)
+                        self.session.commit()
                         break
                     elif existing is not None:
                         # pending: still awaiting a human decision
@@ -346,11 +417,11 @@ class WorkflowEngine:
                         task.output = completion.output
                         task.finished_at = _iso()
                         task.retry_count += 1
+                        workflow.status = WORKFLOW_BLOCKED
                         self.session.add(task)
                         self.session.commit()
-                        self.event_log.append(workflow.id, "workflow.blocked_for_approval",
+                        self._emit(workflow.id, "workflow.blocked_for_approval",
                                               {"action": "release_publish"})
-                        workflow.status = WORKFLOW_BLOCKED
                         break
                     else:
                         from datetime import datetime, timezone
@@ -360,7 +431,7 @@ class WorkflowEngine:
                         )
                         self.session.add(approval)
                         self.session.commit()
-                        self.event_log.append(workflow.id, "approval.requested",
+                        self._emit(workflow.id, "approval.requested",
                                               {"action": "release_publish"})
                     if not gate_cleared:
                         if approve_action is not None:
@@ -369,44 +440,46 @@ class WorkflowEngine:
                             decision = True
                         else:
                             decision = None
+                        from datetime import datetime as _dt
+
                         if decision is True:
                             ap = self.session.query(Approval).filter_by(
                                 workflow_id=workflow.id, action="release_publish").first()
                             ap.status = "approved"; ap.decided_by = "demo_auto"
-                            from datetime import datetime as _dt
                             ap.decided_at = _dt.now(_dt.timezone.utc).isoformat()
                             self.session.add(ap); self.session.commit()
                             task.status = TASK_STATUS_EXECUTED
-                            continue
-                        if decision is False:
+                            # fall through so the finished event and evidence are recorded
+                        elif decision is False:
                             ap = self.session.query(Approval).filter_by(
                                 workflow_id=workflow.id, action="release_publish").first()
                             ap.status = "rejected"; ap.decided_by = "demo_auto"
-                            from datetime import datetime as _dt
                             ap.decided_at = _dt.now(_dt.timezone.utc).isoformat()
-                            self.session.add(ap); self.session.commit()
+                            self.session.add(ap)
                             task.status = TASK_STATUS_FAILED
                             task.error = "release publish rejected by human approval gate"
                             workflow.status = WORKFLOW_BLOCKED
+                            self.session.add(task)
+                            self.session.commit()
                             break
-                        # decision is None: await human decision via /approve
-                        task.status = TASK_STATUS_AWAITING_APPROVAL
-                        task.output = completion.output
-                        task.finished_at = _iso()
-                        task.retry_count += 1
-                        self.session.add(task)
-                        self.session.commit()
-                        self.event_log.append(workflow.id, "workflow.blocked_for_approval",
-                                              {"action": "release_publish"})
-                        workflow.status = WORKFLOW_BLOCKED
-                        break
+                        else:
+                            # decision is None: await human decision via /approve
+                            task.status = TASK_STATUS_AWAITING_APPROVAL
+                            task.output = completion.output
+                            task.finished_at = _iso()
+                            workflow.status = WORKFLOW_BLOCKED
+                            self.session.add(task)
+                            self.session.commit()
+                            self._emit(workflow.id, "workflow.blocked_for_approval",
+                                                  {"action": "release_publish"})
+                            break
             task.finished_at = _iso()
             task.retry_count += 1
             self.session.add(task)
             outputs[task_id] = completion.output or {}
             logical_outputs[logical] = completion.output or {}
             self.session.commit()
-            self.event_log.append(
+            self._emit(
                 workflow.id,
                 "task.finished",
                 {"task_id": task_id, "status": task.status, "output_keys": list((completion.output or {}).keys())},
@@ -432,7 +505,7 @@ class WorkflowEngine:
             workflow.completed_at = _iso()
             self.session.add(workflow)
             self.session.commit()
-            self.event_log.append(workflow.id, "workflow.finished", {"status": workflow.status, "result": workflow.result})
+            self._emit(workflow.id, "workflow.finished", {"status": workflow.status, "result": workflow.result})
         return workflow
 
     # ---------------- helpers ----------------
@@ -470,7 +543,7 @@ class WorkflowEngine:
         task.output = {"approval": {"status": approval.status, "decided_by": approval.decided_by}}
         self.session.add(task)
         self.session.commit()
-        self.event_log.append(workflow.id, "approval.recorded", {"action": action, "status": approval.status})
+        self._emit(workflow.id, "approval.recorded", {"action": action, "status": approval.status})
 
     def _persist_evidence(self, workflow: Workflow, task: Task, completion: Any) -> None:
         evidence_dir = Path("data") / "evidence" / workflow.id / task.id
@@ -527,7 +600,7 @@ class WorkflowEngine:
                 self.session.add(t)
         self.session.add(workflow)
         self.session.commit()
-        self.event_log.append(workflow.id, "workflow.cancelled", {})
+        self._emit(workflow.id, "workflow.cancelled", {})
         return workflow
 
     def approve(self, workflow_id: str, action: str, decision: bool, decided_by: str = "human") -> Workflow:
@@ -560,7 +633,7 @@ class WorkflowEngine:
             t.output = {"approval": {"status": approval.status, "decided_by": decided_by}}
             self.session.add(t)
         self.session.commit()
-        self.event_log.append(workflow.id, "approval.decided", {"action": action, "status": approval.status})
+        self._emit(workflow.id, "approval.decided", {"action": action, "status": approval.status})
         if decision:
             return self.run_workflow(workflow_id)
         workflow.status = WORKFLOW_FAILED

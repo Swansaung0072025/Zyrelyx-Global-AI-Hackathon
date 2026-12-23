@@ -6,6 +6,10 @@ Frontend static files are served from /frontend.
 
 from __future__ import annotations
 
+import io
+import re
+import uuid
+import zipfile
 from pathlib import Path
 from typing import Annotated
 
@@ -28,9 +32,10 @@ from proofgrid.api.schemas import (
     WorkspaceOut,
 )
 from proofgrid.core.config import config
-from proofgrid.db.session import get_engine, session_local, init_engine
-from proofgrid.db.models import Project, Task, User, Workflow, Workspace, Approval, Evidence
+from proofgrid.db.session import create_all, get_engine, session_local, init_engine
+from proofgrid.db.models import Event, Project, Task, User, Workflow, Workspace, Approval, Evidence
 from proofgrid.orchestration.engine import (
+    OrchestrationError,
     WORKFLOW_BLOCKED,
     WORKFLOW_COMPLETED,
     WORKFLOW_FAILED,
@@ -44,15 +49,19 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 app = FastAPI(title="ProofGrid", version="0.1.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+# Same-origin by default. Extra origins must be listed explicitly.
+if config.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(config.cors_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 
 init_engine()
+create_all()  # idempotent; makes a fresh checkout runnable without a manual init step
 
 
 def get_db():
@@ -111,7 +120,12 @@ def create_project(payload: ProjectCreate, db: Db) -> ProjectOut:
     source = payload.source_path or ""
     if not source:
         raise HTTPException(status_code=400, detail="source_path required")
-    project = engine.create_project(workspace, payload.name, source, payload.kind)
+    try:
+        project = engine.create_project(workspace, payload.name, source, payload.kind)
+    except OrchestrationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"cannot copy project: {exc}") from exc
     return ProjectOut(
         id=project.id,
         workspace_id=project.workspace_id,
@@ -128,7 +142,10 @@ def create_workflow(payload: WorkflowCreate, db: Db) -> WorkflowOut:
         raise HTTPException(status_code=404, detail="project not found")
     engine = _engine()
     engine.session = db  # reuse request session
-    workflow = engine.create_workflow(project)
+    try:
+        workflow = engine.create_workflow(project)
+    except OrchestrationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkflowOut(id=workflow.id, project_id=workflow.project_id, status=workflow.status, result=workflow.result)
 
 
@@ -139,7 +156,10 @@ def run_workflow(workflow_id: str, db: Db) -> WorkflowOut:
         raise HTTPException(status_code=404, detail="workflow not found")
     engine = _engine()
     engine.session = db
-    result = engine.run_workflow(workflow_id)
+    try:
+        result = engine.run_workflow(workflow_id)
+    except OrchestrationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     db.refresh(result)
     return WorkflowOut(
         id=result.id,
@@ -180,11 +200,31 @@ def list_evidence(workflow_id: str, db: Db) -> list[EvidenceOut]:
     return [EvidenceOut(id=e.id, task_id=e.task_id, kind=e.kind, ref_path=e.ref_path, content_hash=e.content_hash) for e in rows]
 
 
+@app.get("/workflows/{workflow_id}/events")
+def list_events(workflow_id: str, db: Db):
+    workflow = db.get(Workflow, workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    rows = (
+        db.query(Event)
+        .filter_by(workflow_id=workflow_id)
+        .order_by(Event.timestamp.asc(), Event.id.asc())
+        .all()
+    )
+    return [
+        {"id": e.id, "type": e.type, "payload": e.payload, "timestamp": e.timestamp}
+        for e in rows
+    ]
+
+
 @app.post("/workflows/{workflow_id}/cancel")
 def cancel_workflow(workflow_id: str, db: Db):
     engine = _engine()
     engine.session = db
-    result = engine.cancel(workflow_id)
+    try:
+        result = engine.cancel(workflow_id)
+    except OrchestrationError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"status": result.status}
 
 
@@ -192,7 +232,10 @@ def cancel_workflow(workflow_id: str, db: Db):
 def approve_action(workflow_id: str, payload: ApprovalRequest, db: Db):
     engine = _engine()
     engine.session = db
-    result = engine.approve(workflow_id, payload.action, payload.decision, payload.decided_by)
+    try:
+        result = engine.approve(workflow_id, payload.action, payload.decision, payload.decided_by)
+    except OrchestrationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"status": result.status, "result": result.result}
 
 
@@ -209,16 +252,27 @@ def list_tools():
     return engine.registry.describe()
 
 
+UPLOAD_DIR = Path("data") / "uploads"
+_SAFE_ZIP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.zip")
+
+
 @app.post("/uploads")
 async def upload_archive(file: UploadFile = File(...)):
-    upload_dir = Path("data") / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    dest = upload_dir / file.filename
-    data = await file.read()
+    original = Path(file.filename or "").name
+    if not _SAFE_ZIP_NAME.fullmatch(original):
+        raise HTTPException(status_code=400, detail="only .zip archives with safe names are accepted")
+    data = await file.read(config.max_file_bytes + 1)
     if len(data) > config.max_file_bytes:
         raise HTTPException(status_code=413, detail="file too large")
+    if not zipfile.is_zipfile(io.BytesIO(data)):
+        raise HTTPException(status_code=400, detail="not a valid zip archive")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    # Stored name is generated; the caller-supplied name never becomes a path.
+    dest = UPLOAD_DIR / f"{uuid.uuid4().hex}.zip"
     dest.write_bytes(data)
-    return {"saved_path": str(dest), "bytes": len(data)}
+    return {"saved_path": str(dest), "bytes": len(data), "original_name": original}
+
+
 @app.get("/evidence/{workflow_id}/{kind}")
 def get_evidence(workflow_id: str, kind: str, db: Db):
     row = (

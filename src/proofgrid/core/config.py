@@ -33,6 +33,18 @@ class Config:
     max_workflows: int = int(_env("PROOFGRID_MAX_WORKFLOWS", "5"))
     max_file_bytes: int = int(_env("PROOFGRID_MAX_FILE_BYTES", "10485760"))
 
+    # Comma-separated roots that project intake may read from. Anything outside
+    # these roots is rejected so a caller cannot inspect arbitrary host folders.
+    allowed_source_roots: tuple[str, ...] = tuple(
+        p.strip()
+        for p in _env("PROOFGRID_ALLOWED_SOURCE_ROOTS", "evaluation/fixtures,data/uploads").split(",")
+        if p.strip()
+    )
+    # Extra browser origins allowed to call the API. Empty = same-origin only.
+    cors_origins: tuple[str, ...] = tuple(
+        p.strip() for p in _env("PROOFGRID_CORS_ORIGINS", "").split(",") if p.strip()
+    )
+
     model_provider: str = _env("PROOFGRID_MODEL_PROVIDER", "none")
     ollama_host: str = _env("OLLAMA_HOST", "http://localhost:11434")
     openrouter_api_key: str | None = _env("OPENROUTER_API_KEY", "") or None
