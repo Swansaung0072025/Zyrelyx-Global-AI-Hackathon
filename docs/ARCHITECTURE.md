@@ -1,7 +1,7 @@
 # ProofGrid — Architecture
 
-**Status:** implemented and verified (tests + live API smoke tests)  
-**Stack:** Python 3.15, FastAPI, SQLAlchemy/SQLite (Alembic), Pydantic, uvicorn; vanilla HTML/JS frontend; uv for dependency management.
+**Status:** implemented and verified on 2026-12-23 (27 tests, 10 evaluation scenarios, smoke test, real browser run)  
+**Stack:** Python 3.12 verified (declared `>=3.10`), FastAPI, SQLAlchemy/SQLite (Alembic), Pydantic, uvicorn; vanilla HTML/JS frontend; pip/venv.
 
 ## Product objective
 
@@ -28,13 +28,14 @@ Endpoints:
 - `POST /projects` — project intake (path or uploaded archive; archive safety-checked before extraction)
 - `POST /workflows`, `GET /workflows/{id}` — workflow lifecycle
 - `POST /workflows/{id}/run` — start/resume execution
-- `GET /workflows/{id}/tasks`, `/evidence` — execution introspection
+- `GET /workflows/{id}/tasks`, `/evidence`, `/events` — execution introspection (events come from the `events` table)
 - `POST /workflows/{id}/cancel`, `/approve` — cancellation and human approval
 - `GET /agents`, `/tools` — agent and tool catalogs
 - `GET /evidence/{workflow_id}/{kind}` — evidence artifact download
-- `POST /uploads` — archive intake
+- `POST /uploads` — archive intake (zip only, safe filename, stored under a generated name)
+- `GET /` and `/static/*` — frontend
 
-Every mutating endpoint enforces workspace ownership server-side.
+There is **no authentication** in this build; any caller can use the API. Ownership is modelled in the schema but not enforced by routes. See `SECURITY.md`. Intake is restricted to `PROOFGRID_ALLOWED_SOURCE_ROOTS` defaulting to `evaluation/fixtures` and `data/uploads`.
 
 ### Layer C — Orchestration engine (`src/proofgrid/orchestration/engine.py`)
 
@@ -77,7 +78,7 @@ Registry with declared purpose, input schema, read-only default, explicit author
 
 ### Layer F — Memory and state (`src/proofgrid/db/`)
 
-SQLite (Alembic-managed schema). Entities: users, workspaces, projects, workflows, tasks, tool_calls, evidence, approvals, events. Ownership enforced by foreign keys at every level (user → workspace → project → workflow → …). Server-side authorization on every API request; no frontend-only filtering.
+SQLite (Alembic-managed schema). Entities: users, workspaces, projects, workflows, tasks, tool_calls, evidence, approvals, events. Foreign keys model ownership at every level (user → workspace → project → workflow → …), but the API does not authenticate callers in this build. The database schema is created on startup with `create_all` (idempotent), so a fresh checkout runs without a manual step.
 
 Append-only JSONL execution log per workflow (`data/runs/<id>/execution.log`) plus `data/evidence/<workflow>/<task>/` artifacts with SHA-256 content hashes.
 
@@ -87,7 +88,7 @@ Structured JSONL events (workflow.created, task.started, task.finished, approval
 
 ### Layer H — Persistence and deployment
 
-Single-file SQLite database; zero external services; runs offline. `uv` lockfile for reproducible installs. `alembic` migrations versioned. Config via environment variables only (`.env.example` template; no secrets committed).
+Single-file SQLite database; zero external services; runs offline. Dependencies are declared in `pyproject.toml` (no lockfile). `alembic` migrations are versioned. Config via environment variables only (`.env.example` template; no secrets committed).
 
 ## Mermaid diagram
 

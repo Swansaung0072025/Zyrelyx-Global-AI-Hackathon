@@ -1,61 +1,28 @@
 # ProofGrid — Tasks
 
-## Phase Zero — environment & decision (Dec 21) — DONE
-- [x] ENVIRONMENT_AUDIT.md
-- [x] RESOURCE_INVENTORY.md
-- [x] EXISTING_PROJECT_ASSESSMENT.md
-- [x] Weighted selection matrix → PRODUCT_SELECTION.md (ProofGrid, 82.5%)
-- [x] COMPETITOR_AND_DIFFERENTIATION.md
-- [x] PRODUCT_REQUIREMENTS.md
-- [x] SUCCESS_METRICS.md
-- [x] Repository scaffolded (pyproject, venv, src layout, frontend, tests, .gitignore, .env.example)
-- [x] First vertical slice end-to-end (inspect → analyze/test/audit → remediate → verify → decide)
+State after the 2026-12-23 session (verified on Linux VM, Python 3.12.3).
 
-## Phase Two — architecture (Dec 21–22) — DONE
-- [x] ARCHITECTURE.md
-- [x] Model-provider abstraction (offline-first; Ollama/OpenRouter/NIM optional)
-- [x] Orchestration engine: DAG, dependencies, checkpoints, retries, timeouts, approval gates
+## Done and verified
+- [x] Phase Zero docs: ENVIRONMENT_AUDIT, RESOURCE_INVENTORY, EXISTING_PROJECT_ASSESSMENT
+- [x] Product decision: PRODUCT_SELECTION, COMPETITOR_AND_DIFFERENTIATION, PRODUCT_REQUIREMENTS, SUCCESS_METRICS
+- [x] Architecture: DAG engine, checkpoints, retries, timeouts, cancellation, approval gate with resume
+- [x] 7 specialist agents, 8 deterministic tools, tool registry with authorization
+- [x] Independent verifier (generator ≠ validator) and release decision agent
+- [x] Evidence files with SHA-256 hashes; append-only JSONL log
+- [x] Events table + `GET /workflows/{id}/events`; frontend timeline shows real events
+- [x] Frontend intake form visible; errors shown; approval buttons wired
+- [x] Approval gate: blocks, persists `blocked`, resumes on approve without re-running decided tasks; reject fails the workflow
+- [x] Security: upload filename handling, allowed source roots, safe zip extraction, CORS same-origin default
+- [x] Schema created on startup and by `cli db init`
+- [x] Test DB isolation fixed (separate temp DB per test)
+- [x] 27 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
+- [x] HTTP end-to-end verified; browser run verified with screenshot
+- [x] Docs corrected to match the code
 
-## Phase Three — multi-agent runtime (Dec 22–23) — DONE
-- [x] 7 specialist agents with contracts
-- [x] Tool registry (read-only default, authorization, audit logging)
-- [x] Structured handoffs + completion contracts; deterministic validation
-
-## Phase Four/Five — differentiation (Dec 24–25) — IN PROGRESS
-- [x] Proof-carrying execution records (evidence refs, hashes, statuses)
-- [x] Independent verification layer
-- [x] Checkpointing + resume (no repeated side effects)
-- [x] Risk-aware human approval gate (block → approve → resume / reject → fail)
-- [ ] Execution replay from event log (UI not yet wired)
-
-## Phase Six — security (Dec 25–26)
-- [x] SECURITY.md threat model + controls
-- [x] Path traversal, archive safety, secret scan, input validation
-- [ ] Secret scan run on repository; .gitignore verified
-- [ ] KNOWN_LIMITATIONS.md — DONE
-
-## Phase Seven — product experience (Dec 26–27)
-- [x] Frontend views: workspace, intake, execution dashboard, evidence explorer, report, approvals
-- [ ] Approve/reject buttons wired in frontend (backend endpoints exist)
-- [ ] Execution timeline view
-
-## Phase Eight — testing & evaluation (Dec 27–28)
-- [x] Unit + integration + end-to-end (6 passing)
-- [ ] Adversarial suite expanded to all 18 playbook scenarios
-- [ ] evaluation/results.jsonl populated
-
-## Phase Nine/Ten — performance & deployment (Dec 28)
-- [ ] Concurrency limits, duplicate-job prevention, cancellation correctness (code-level; single-process)
-- [ ] Deploy + production smoke test (deployment target TBD — see KNOWN_LIMITATIONS.md)
-
-## Phase Eleven — hardening (Dec 29–30)
-- [ ] Full test suite green; regression fixes
-- [ ] README/docs finalized; DECISIONS.md, BUILD_LOG.md — DONE
-- [ ] Screenshots; Devpost copy; walkthrough video plan
-
-## Phase Twelve — judge review & submission (Dec 30–31)
-- [ ] JUDGE_REVIEW.md
-- [ ] Clean-install verification (fresh venv + uv pip install .)
-- [ ] Production smoke test
-- [ ] Devpost submission (human eligibility/team confirmation = manual step)
-- [ ] Final status
+## Not done (manual or external)
+- [ ] Public deployment (needs hosting account). Preview is private to the signed-in owner.
+- [ ] Walkthrough video: file exists, not re-recorded on a deployed URL, not uploaded
+- [ ] Devpost submission
+- [ ] Eligibility and team confirmation
+- [ ] Commit and push this session's changes
+- [ ] Optional: authentication layer, container sandbox, GitHub/CI integration, model provider integration

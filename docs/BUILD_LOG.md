@@ -19,6 +19,20 @@
 - E2E verified via live API: clean fixture → release_ready; defective → blocked with evidence-linked conditions; approval gate block → approve → release_ready; reject → failed
 - 6 pytest tests pass; alembic upgrade/downgrade verified
 
+## Dec 23 — Verification and hardening session (Linux VM, Python 3.12.3)
+
+- Fresh install and test run: 27 tests pass, smoke test passes
+- Fixed test isolation: setup called `init_engine()` with no argument and reset to the shared DB
+- Fixed approval gate: `blocked` was never committed, and the "await human" branch ran after every decision; added tests for block → approve → resume and reject → failed
+- Fixed fresh-start schema: `cli db init` created no tables (models not imported); app now creates schema on startup
+- Security: upload filename traversal, allowed source roots for `source_path`, member-by-member zip extraction with symlink/size limits, CORS same-origin default
+- Added `GET /workflows/{id}/events` backed by the `events` table; frontend timeline uses it
+- Frontend: intake form was hidden by default; fixed. Layout clipped buttons; fixed. Screenshots in `docs/screenshot-*.png`
+- Added `evaluation/run_eval.py` (10 real scenarios) and rewrote `evaluation/results.jsonl` as real JSONL output
+- Docs corrected: README, ARCHITECTURE, SECURITY, TESTING, KNOWN_LIMITATIONS, JUDGE_REVIEW, DEVPOST, SUBMISSION_CHECKLIST, JUDGE_CHEAT_SHEET, benchmarks
+- Verified over HTTP on the build VM (clean → `release_ready` ~3.5 s; defective → `blocked`; outside-root path → 400) and in a real browser (7 tasks, 12 evidence artifacts, 17 events)
+- Not done: public hosting, video upload, Devpost submission, commit/push
+
 ## Remaining (per playbook schedule)
 
 - Dec 22–27: security hardening, frontend polish, adversarial suite, evaluation fixtures (results.jsonl)

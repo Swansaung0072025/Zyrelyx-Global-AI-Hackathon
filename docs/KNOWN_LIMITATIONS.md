@@ -1,14 +1,17 @@
 # ProofGrid — Known Limitations
 
-Honest, time-boxed limitations of the competition build (Dec 21–31, 2026 window):
+Honest limits of the current build (verified 2026-12-23 on Linux, Python 3.12.3):
 
-1. **No live model provider by default.** Core flows are fully deterministic and run offline. Model-assisted planning/summarization (Ollama, OpenRouter, NVIDIA NIM) is optional and configured via env vars; no API keys are bundled. Agent reasoning quality in complex cases depends on the provider the operator supplies.
-2. **No container/VM sandbox.** Docker is unavailable on this host. User-submitted code is compiled and tested in an isolated subprocess copy under `data/runs/`; destructive actions are never performed on user code. A production deployment would add container isolation and resource limits.
-3. **Single-user demo workspace.** Multi-tenancy, team collaboration, and organization-level access control are post-competition work. Ownership is enforced server-side within the single-user model.
-4. **No live data connectors.** Project intake is a local path or ZIP upload; no GitHub/webhooks/CI integration in this window.
-5. **Frontend is vanilla JS (no build toolchain).** Chosen for reliability and zero-build deployment; appropriate for the competition scope.
-6. **No background job server.** Workflows run synchronously within request timeouts; long projects are bounded by `PROOFGRID_TASK_TIMEOUT_SECONDS`.
-7. **Deployment target not yet confirmed.** Cloudflare (`wrangler` authenticated) is the most immediately available path for the static frontend; the Python backend needs a Python-capable host (Render/Railway/Fly) whose account authorization is pending human confirmation. See the deployment blocker in the final status report.
-8. **Walkthrough video not yet recorded.** Screen-recording availability to be confirmed; a recording script is prepared as fallback per the competition playbook.
+1. **No authentication or authorization.** Single-user demo. No login, no per-user ownership checks, no rate limits. Must sit behind an authenticating proxy before public use.
+2. **No live model provider by default.** Core checks are deterministic and run offline. Provider settings exist in config (Ollama, OpenRouter, NVIDIA NIM) but no agent currently calls a model, so model-backed reasoning is not part of this build.
+3. **No container/VM sandbox.** Docker is unavailable on the build host. Submitted projects run pytest as a subprocess with a timeout, with the server's own filesystem and environment. Do not run untrusted projects.
+4. **Tests were run with Python 3.12.3.** `pyproject.toml` declares `>=3.10`; CI lists 3.10–3.14. Only 3.12 was verified here.
+5. **Single-process, synchronous execution.** `POST /workflows/{id}/run` blocks until done; there is no queue, no background worker, no concurrent workflow limit enforcement. `PROOFGRID_MAX_WORKFLOWS` is configured but not enforced.
+6. **Intake is limited.** Local paths must be under allowed roots (`evaluation/fixtures`, `data/uploads` by default) or uploaded `.zip` files. No GitHub app, webhook, or CI integration.
+7. **Frontend is vanilla JS.** No build toolchain. The page refreshes workflow state by polling. It does not list prior workflow history; a new workflow is created on each run.
+8. **No public deployment.** The app was verified on the build VM (`127.0.0.1:3000`) and is visible to the signed-in owner in the Freebuff Browser preview panel. A stable public URL requires a hosting account (manual step). The old `trycloudflare.com` URL in earlier docs is an expired tunnel and is not valid.
+9. **Walkthrough video file is present but not re-verified.** `proofgrid-walkthrough.mp4` (8.5 MB) exists in the repository from earlier work. It was not re-recorded or watched in this session, and it is not uploaded to YouTube.
+10. **Adversarial testing is partial.** Covered by tests/eval: clean and defective projects, prompt-injection text, invalid path, outside-root path, traversal archive, corrupt archive, missing tool input, approval approve and reject, upload filename handling. Not covered end-to-end: model-provider outage, rate-limit responses, duplicate concurrent runs, mid-run crash recovery beyond the approval gate.
+11. **Human approval gate is a workflow state, not an external side effect.** No code is published, merged, or deployed by this build. Approval records the decision and resumes or fails the workflow.
 
-None of these limitations affect the core judging criteria (verifiable multi-agent execution, evidence-backed decisions, deterministic validation) which are implemented and tested.
+These limits are also reflected in `SECURITY.md` and `JUDGE_REVIEW.md`.

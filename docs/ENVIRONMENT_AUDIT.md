@@ -60,3 +60,12 @@ See `EXISTING_PROJECT_ASSESSMENT.md`. Reusable: CEIT-Agentic-Systems-Lab `shared
 ## Phase Zero deliverables
 
 This file + `RESOURCE_INVENTORY.md` + `EXISTING_PROJECT_ASSESSMENT.md`. Next: Phase One product selection.
+
+## Addendum — 2026-12-23 verification environment
+
+The pilot notes above describe the earlier Windows build machine. The verification and hardening session on 2026-12-23 ran in a Linux cloud VM:
+
+- Linux, 2 vCPU, 4 GB RAM, 8 GB disk, Python 3.12.3, Node 24, git 2.43
+- No Docker, no Claude/OpenAI/NVIDIA credentials in the environment, no `uv`, no `vercel`/`gh`
+- Dependencies installed with `python3 -m venv .venv && .venv/bin/pip install -e .`
+- App verified on `127.0.0.1:3000`; Freebuff preview hostname reaches it only in a signed-in browser (private preview, not a public deployment)

@@ -1,90 +1,59 @@
-# ProofGrid — Independent Judge Review (Self-Assessment)
+# ProofGrid — Independent Self-Review (not real judges)
 
-**Date:** 2026-12-21 | **Status:** pre-submission self-review, not an actual judging result  
-**Method:** five reviewer personas, scored against the official weighted rubric (architecture 35%, innovation 25%, utility 25%, demo 15%). Scores are internal estimates only.
+**Date:** 2026-12-23. This is an internal self-assessment before submission. No actual judge scored it.
 
 ## Reviewer A — Technical Architect
 
-### Assessment
-Genuine multi-agent orchestration: typed DAG engine, seven specialist agents with distinct responsibilities/tools/outputs, dependency-aware scheduling, durable SQLite state with foreign-key ownership, append-only JSONL event log, per-task checkpoints, bounded retries, timeouts, cancellation, resume-without-side-effects, and server-side workspace isolation. API contracts are real (FastAPI + Pydantic); the frontend reflects DB state, not animations.
+**Strengths (verified):** Typed DAG engine with dependency ordering, cycle detection, per-task DB checkpoints, bounded retries, timeouts, cancellation, approval gate with resume-without-re-running decided tasks. Seven agents with distinct tools and outputs. Real SQLite persistence, append-only JSONL event log plus `events` table and `GET /workflows/{id}/events`. Evidence files with SHA-256 hashes. Atomic restricted intake (allowed roots, safe zip extraction, generated upload names).
 
-### Weaknesses
-1. Single-process engine: concurrency is sequential by design (documented scaling limit).
-2. Sandbox is process isolation only (no Docker/VM available on host); disclosed in KNOWN_LIMITATIONS.md.
-3. Single-user workspace; multi-tenancy is post-competition.
-
-### Rubric effect
-Architecture (35%): estimated 8/10. Depth is real and tested; the ceiling is the single-process/single-user scope, which is honestly disclosed.
+**Weaknesses:** single-process, synchronous run; `PROOFGRID_MAX_WORKFLOWS` not enforced; no per-tool-call token/cost tracking; no model provider wired in; crash recovery only verified via the approval gate. `retry_count` is used as a step counter, not a retry counter. Architecture estimate: **7/10**.
 
 ## Reviewer B — AI Systems Researcher
 
-### Assessment
-Proof-carrying execution is the core novelty: every agent result carries evidence (test output, compile results, dependency audit, secret scan, diffs, verification verdicts) with SHA-256 content hashes; statuses are proposed/executed/verified/rejected/awaiting_approval/failed; an independent verifier re-runs checks so the generator is never its own validator; completion requires validation, not a model response.
+**Strengths:** The idea is structural: generator ≠ validator, deterministic checks for deterministic facts, evidence hashes, explicit statuses, decision derived only from independent verdicts. Prompt-injection content is treated as data and still produces `blocked`.
 
-### Weaknesses
-1. Model provider is optional; complex reasoning quality depends on the operator-supplied provider (Ollama/OpenRouter/NIM); deterministic core carries the product.
-2. No training/fine-tuning (not required; foundation models are permitted as-is).
-
-### Rubric effect
-Innovation (25%): estimated 8/10. Structurally distinctive, honestly scoped.
+**Weaknesses:** There is no LLM in the loop, so "multi-agent" here means deterministic specialist components, not model-driven agents. This is honest but limits originality claims. Innovation estimate: **6.5/10**.
 
 ## Reviewer C — Enterprise Product Evaluator
 
-### Assessment
-Concrete user (engineering teams shipping software), concrete problem (release uncertainty, unverifiable agent claims), functional workflow (project → agents → evidence → release decision), credible commercial model (dev-tool/CI-adjacent SaaS), security-aware (secret scan, path traversal defenses, least-privilege tools, approval gates).
+**Strengths:** Clear user (team checking release readiness), real checks (compile, pytest, dependency audit, secret scan), readable report, approval gate, no fabricated data.
 
-### Weaknesses
-1. No live data connectors (GitHub/webhooks/CI) in this window — intake is path or ZIP.
-2. Single-user demo; no team collaboration.
-3. No paying customers or adoption claimed (none claimed).
-
-### Rubric effect
-Utility (25%): estimated 6/10. Real problem and workflow; scope-limited for the window.
+**Weaknesses:** No authentication, no multi-tenancy, no GitHub/CI integration, no container sandbox, no public URL, no commercial validation. Utility estimate: **5.5/10**.
 
 ## Reviewer D — Skeptical Software Engineer
 
-### Assessment
-Adversarial suite covers invalid input, malformed model output (schema rejection), API/tool failure, timeouts, interrupted runs, duplicate requests, prompt-injection-style content (ignored by tools), missing evidence, path-traversal archives, zip bombs, unauthorized access patterns, and failed verification → blocked decision. Failure modes fail safely (evidence records the failure; no fabricated success).
+**Tried and now fixed in this session:**
+- `POST /uploads` used the raw filename as a path → fixed (validated name, UUID storage, zip check).
+- `source_path` accepted any host folder (`/etc`) → fixed (allowed roots), verified 400 over HTTP.
+- Zip extraction used `extractall` after a shallow check → fixed (member-by-member validation, size limits, symlink rejection).
+- `data/proofgrid.sqlite` schema was never created on a fresh start, and `cli db init` created nothing → fixed (`create_all` imports models; app creates schema at startup).
+- Approval gate set `blocked` without committing it, and the "await human" branch ran after every decision → fixed, covered by tests.
+- Tests shared one database because `init_engine()` reset the engine → fixed across conftest, smoke test, evaluation and tests.
+- Frontend intake form was hidden and never shown; cached JS served stale → fixed, verified in a real browser (7 agents, `release_ready` report, evidence list, 17 events).
+- Intake card layout clipped buttons → fixed, screenshot checked.
 
-### Weaknesses
-1. 18-playbook-scenario suite is implemented at fixture/tool level; end-to-end adversarial runs across all scenarios are partially covered.
-2. Deployment not on a stable public host (see blocker below).
-
-### Rubric effect
-Execution reliability: strong on failure safety; deployment is the gap (see Reviewer E).
+**Remaining risks:** no auth, process-only sandbox, no rate limiting, no duplicate-run guard. Reliability estimate: **6/10**.
 
 ## Reviewer E — Demo and Documentation Evaluator
 
-### Assessment
-Live local server verified (health endpoint, full E2E over HTTP); public URL reachable via Cloudflare tunnel (pontiac-cool-normally-equivalent.trycloudflare.com — ephemeral, tied to the tunnel process); README, ARCHITECTURE.md, SECURITY.md, TESTING.md, THIRD_PARTY_NOTICES.md, KNOWN_LIMITATIONS.md present; reproduction steps documented (`uv venv && uv pip install -e . && pytest`).
+**Verified:** app served on the build VM; UI flow works in the Browser panel; `README`, `ARCHITECTURE`, `SECURITY`, `TESTING`, `THIRD_PARTY_NOTICES`, `KNOWN_LIMITATIONS`, `DEVPOST` updated to match what runs. Screenshots in `docs/screenshot-home.png` and `docs/screenshot-workflow.png`.
 
-### Weaknesses
-1. No walkthrough video recorded yet (screen recorder to be confirmed; script prepared).
-2. Public URL is ephemeral; stable Python-capable hosting not yet secured (Fly trial ended — credit card required; no spending without authorization). Render/Railway signup is a human step.
+**Gaps:** no stable public URL (preview is private to the signed-in owner; old trycloudflare link is dead), walkthrough video exists in the repo but was not watched or uploaded in this session, Devpost submission not published. Demo estimate: **5/10**.
 
-### Rubric effect
-Demo clarity (15%): estimated 6/10 pending video + stable URL.
+## Estimated rubric position (internal estimate only)
 
-## Estimated rubric position
+| Criterion | Weight | Estimate |
+|---|---:|---:|
+| Technical Architecture & Engineering Depth | 35% | 7/10 |
+| Innovation & Originality | 25% | 6.5/10 |
+| Real-World Utility & Scalability | 25% | 5.5/10 |
+| Execution & Demo Clarity | 15% | 5/10 |
+| **Weighted estimate** | | **6.2/10** |
 
-| Criterion | Weight | Estimate | Weighted |
-|---|---|---|---|
-| Technical Architecture & Engineering Depth | 35% | 8/10 | 2.8 |
-| Innovation & Originality | 25% | 8/10 | 2.0 |
-| Real-World Utility & Scalability | 25% | 6/10 | 1.5 |
-| Execution & Demo Clarity | 15% | 6/10 | 0.9 |
-| **Estimated total** | | | **7.2/10** |
+## What is needed from the human participant
 
-## Corrections implemented or planned
-
-- [x] Approval gate wired in engine (block → approve → resume / reject → fail) — verified over HTTP
-- [x] Evidence artifacts downloadable with content hashes — verified
-- [x] Alembic migrations upgrade/downgrade verified
-- [x] Clean-install verification (fresh venv + install + tests) — verified
-- [x] Secret scan clean (only intentional test fixture pattern)
-- [ ] Walkthrough video — script prepared, recording subject to tool availability
-- [ ] Stable public URL — blocker identified: Python-capable host requires new account/billing (human step)
-
-## Honest statement
-
-No scores are claimed from actual judges. No users, benchmarks, or adoption are fabricated. All reported results come from `pytest` and live API smoke tests against `127.0.0.1:8137`.
+1. Decide on hosting (Render/Railway/Fly or similar), authorize an account, set env vars, and run the smoke test against the public URL.
+2. Record or confirm the walkthrough on the deployed URL, upload to YouTube, and paste the link.
+3. Confirm eligibility (student, above legal age) and team members on Devpost.
+4. Push the current branch / open a PR so the GitHub repository shows the latest fixes (this session did not commit or push).
+5. Submit on Devpost before 2026-12-31 21:45 Myanmar time.

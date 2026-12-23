@@ -1,57 +1,51 @@
 # ProofGrid — Security
 
-**Threat model:** implemented controls, verified by tests and secret scan.  
-**Assumptions:** single-user demo workspace; offline-first; no model-provider credentials required for core flows.
+**Scope:** single-user demo build, offline-first. No authentication in this build. This file states what is implemented and what is not.
 
-## Threat Model
+## Threat model and controls
 
-| Threat | Asset | Impact | Likelihood | Control | Status |
-|---|---|---|---|---|---|
-| Hardcoded secrets committed | Repository integrity | High | Medium | `.env.example` only; no real `.env` committed; secret-scan tool | ✅ Implemented |
-| API keys leaked in logs | Credential confidentiality | High | Low | Config reads env names only; loggers never dump env | ✅ Implemented |
-| Unauthorized workspace access | Data isolation | High | Low | Foreign-key ownership (user→workspace→project→workflow…); server-side authorization | ✅ Implemented |
-| IDOR (Insecure Direct Object Reference) | Data confidentiality | High | Low | Backend lookup by ID + ownership check on every mutating request | ✅ Implemented |
-| Path traversal via file reads | File system integrity | High | Low | `_safe_file_path` rejects absolute paths, `..`, escapes-root | ✅ Implemented |
-| Malicious archive (zip bomb, traversal) | System availability | High | Low | `archive_safety_check` before extraction; file count/size/compression limits | ✅ Implemented |
-| Arbitrary code execution from user projects | System integrity | Critical | Low | Compile-check and pytest in isolated subprocess; read-only tools default; write tools require authorization | ✅ Implemented (process isolation) |
-| SQL injection | Data integrity | High | Low | SQLAlchemy ORM with bound parameters; no dynamic SQL | ✅ Implemented |
-| XSS (Cross-Site Scripting) | User integrity | Medium | Low | Frontend uses `textContent`/DOM APIs; no `innerHTML` with user data | ✅ Implemented |
-| CSRF (Cross-Site Request Forgery) | Action integrity | Medium | Low | Same-origin API; state-changing endpoints require POST with JSON body | ✅ Implemented |
-| SSRF (Server-Side Request Forgery) | Network integrity | Medium | Low | No server-side fetching of user-supplied URLs | ✅ Implemented |
-| Model prompt injection in ingested content | System integrity | High | Low | Repository content treated as untrusted data; never influences system prompts or tool permissions | ✅ Implemented |
-| Dependency vulnerability | Supply chain | Medium | Medium | `dependency_audit` reports missing/unsatisfied packages as evidence | ✅ Implemented |
-| Denial via runaway loops | System availability | Medium | Low | Bounded retries, task timeouts, max concurrent workflows | ✅ Implemented |
-| Sensitive data in screenshots/Git | Credential confidentiality | High | Low | Secret scan before publication; no secrets committed | ✅ Implemented |
+| Threat | Control | Status |
+|---|---|---|
+| Upload filename path traversal | Upload accepts only `[A-Za-z0-9][A-Za-z0-9._-]*.zip`, checks zip magic, stores under a generated UUID name in `data/uploads/` | Implemented, tested |
+| Reading arbitrary host folders via `source_path` | Intake resolves the path and rejects anything outside `PROOFGRID_ALLOWED_SOURCE_ROOTS` (default: `evaluation/fixtures`, `data/uploads`) | Implemented, tested, verified over HTTP (400) |
+| Zip bomb / traversal archive / symlink archive | `archive_safety_check` before extraction; extraction is member-by-member with `..`, absolute path, backslash, symlink, count and 100 MB size limits; target must resolve inside the project directory | Implemented, tested |
+| Path traversal in file tools | `_safe_file_path` rejects absolute paths, `..`, and escapes from the project root | Implemented, tested |
+| Prompt injection in repository content | Repository text is only read and pattern-scanned; tools never treat it as instructions; no model is called for core checks | Implemented; fixture `evaluation/fixtures/injected_project` still yields `blocked` |
+| Secret leakage in logs / source | Config reads env names only; `.env` and `data/` are gitignored; secret scan of the repo finds only intentional test fixtures | Verified by grep on 2026-12-23 |
+| XSS in frontend | DOM built with `textContent` / `createElement`; no user data written through `innerHTML` | Implemented (reviewed) |
+| SQL injection | SQLAlchemy ORM with bound parameters | Implemented (reviewed) |
+| SSRF | No server-side fetch of user-supplied URLs | Implemented (reviewed) |
+| CSRF | Same-origin API by default; CORS middleware is only enabled with an explicit `PROOFGRID_CORS_ORIGINS` list and no credentials | Implemented (reviewed) |
+| Runaway retries / loops | Bounded retries (`PROOFGRID_MAX_RETRIES`), per-task timeout (`PROOFGRID_TASK_TIMEOUT_SECONDS`), sync single-process execution | Partially implemented (see limitations) |
+| Malicious Python code in a submitted project | User code is never imported into the app process. Compile uses `py_compile`; tests run as a subprocess with a timeout. **No container/VM/network isolation** | Partial: process isolation only |
+| Unauthorized access / IDOR / multi-tenant isolation | **Not implemented.** There is no login and no per-user authorization. All workspaces, projects and workflows are readable and runnable by any caller | Not implemented (disclosed) |
+| Rate limiting / abuse | **Not implemented** | Not implemented (disclosed) |
+| Dependency vulnerability scanning | No vulnerability scanner; the dependency audit only checks imports vs installed packages | Not implemented (disclosed) |
 
-## Authentication / Authorization Model
+## Authentication and authorization
 
-Single demo user (`demo@proofgrid.local` by default). Workspaces belong to users; projects/workflows/tasks/evidence/approvals/events belong to workspaces. Authorization checked server-side on every endpoint. Least privilege: tools are read-only by default.
+**This build has no authentication.** It is a single-user demo. Workspace and user IDs exist in the database for data modelling only, and no endpoint checks who is calling. The README, KNOWN_LIMITATIONS.md and JUDGE_REVIEW.md say so.
 
-## Sandbox Policy
+Before any public deployment, add an authenticating reverse proxy or session auth and ownership checks on every route. Do not expose this server directly to the internet.
 
-User-submitted code is copied into an isolated directory under `data/runs/`. Compile and test execute there as subprocesses. No container/VM sandbox is available on this host (Docker absent), so execution is process-isolated only and destructive actions are never performed on user code outside the isolated copy. This limitation is disclosed in KNOWN_LIMITATIONS.md.
+## Sandbox policy
 
-## Secret Management
+User-submitted projects are copied into `data/runs/project_<workspace>/proj_<name>_<id>/`. Compile checks read files only. `run_pytest` starts `sys.executable -m pytest` with `cwd` set to the project copy, a timeout, captured output, and no shell string. It inherits the server environment and the filesystem, so a malicious project can still run arbitrary code during pytest. Run on an isolated host or add container isolation before testing untrusted code.
 
-- No hardcoded credentials anywhere in the tree
-- All configuration via environment variables with safe defaults
-- `.env.example` documents variable names; real values never committed
-- Secret scan included as an agent tool and run before submission
+## Secret handling
 
-## Security Verification Checklist
+- No real credentials in the repository; `.env.example` lists variable names only.
+- `data/`, `.env`, `.venv` are gitignored.
+- Optional model provider keys (`OPENROUTER_API_KEY`, `NVIDIA_NIM_API_KEY`) are read from the environment only.
 
-Before any release, verify:
+## Verify before publishing
 
-- [ ] `pytest` suite passes (19 tests)
-- [ ] `smoke_test.py` passes (6/6 checks)
-- [ ] Secret scan clean (run `SecretScanTool` on repository root)
-- [ ] `.gitignore` excludes `.env*` and `data/`
-- [ ] No hardcoded API keys in source code
-- [ ] All tools have `read_only=True` by default
-- [ ] All API endpoints enforce workspace ownership
-- [ ] Evidence artifacts have SHA-256 content hashes
-- [ ] Human approval gate blocks release publish until decided
+```bash
+.venv/bin/python -m pytest tests -q -p no:warnings
+.venv/bin/python evaluation/run_eval.py
+.venv/bin/python smoke_test.py
+grep -rInE '(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})' \
+  --exclude-dir=.venv --exclude-dir=.git --exclude-dir=data .
+```
 
-## Verification Before Publication
-
-Run `python -m pytest` (green), inspect `data/` for artifacts, run the secret-scan tool on the repository, confirm `.gitignore` excludes `.env*` and `data/`.
+Expected: only the intentional fixtures in `tests/` and `evaluation/fixtures/injected_project`.

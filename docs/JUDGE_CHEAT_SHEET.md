@@ -1,70 +1,58 @@
 # ProofGrid — Judge's Cheat Sheet
 
-## One-sentence summary
+## One sentence
 
-ProofGrid is an autonomous release-readiness platform where AI agents cannot claim "done" from a model response alone — every action produces inspectable evidence, passes deterministic validation, and is independently verified before any release decision.
+ProofGrid is a release-readiness platform where an agent cannot claim "done" from a text response: real tools must produce evidence, a different agent must re-check it, and the decision is derived from those verdicts.
 
 ## The problem
 
-AI agents increasingly claim work is complete based on convincing text alone. There's no inspectable record linking a claim to supporting evidence, and no independent validation before release. Teams ship defects they can't trace.
+AI agents claim work is complete from convincing text alone. There is no inspectable record that links a claim to evidence, and no independent validation before release.
 
-## The solution
+## What runs today
 
-A user submits a software project (folder or ZIP). Seven specialist agents inspect it, run real deterministic checks, and produce evidence. An independent verifier re-checks every critical claim. The system issues a machine-verifiable release decision: **release_ready** or **blocked**.
+A user submits a project (path under allowed roots, or a ZIP). Seven specialist agents run:
 
-## The seven specialist agents
-
-| Agent | What it does | Tools |
+| Agent | Work | Tools |
 |---|---|---|
-| repository_inspector | Inventories all project files | project_inspect, read_file |
-| static_analyzer | Compile-checks every .py file + scans for secrets | python_compile, secret_scan |
-| test_executor | Runs the real pytest suite with actual output | run_pytest |
-| dependency_auditor | Audits imports vs installed packages | dependency_audit |
-| remediation_proposer | Creates advisory unified diffs (never applies) | read_file, generate_diff |
-| independent_verifier | Re-runs every critical check independently | python_compile, run_pytest, dependency_audit, secret_scan |
-| release_decision | Aggregates verdicts into release decision | (none — aggregates evidence) |
+| repository_inspector | File inventory, key-file samples | project_inspect, read_file |
+| static_analyzer | Compile every `.py` file, scan for secrets | python_compile, secret_scan |
+| test_executor | Run the real pytest suite | run_pytest |
+| dependency_auditor | Imports vs installed packages, requirements consistency | dependency_audit |
+| remediation_proposer | Advisory unified diffs (never applied) | read_file, generate_diff |
+| independent_verifier | Re-runs every critical check | python_compile, run_pytest, dependency_audit, secret_scan |
+| release_decision | Aggregates verifier verdicts into the report | none |
 
-## Proof-carrying execution (the innovation)
+Decision: `release_ready` or `blocked`, with conditions and evidence links.
 
-Every task has a status: `proposed` → `executed` → `verified` / `rejected` / `awaiting_approval` / `failed`
+## Proof-carrying execution
 
-An agent cannot mark a task complete from a model response alone. Every result links to evidence with SHA-256 content hashes. The independent verifier (agent #6) is a different agent from the generator — generator is never its own validator.
+- Statuses: `pending`, `running`, `executed`, `verified`, `rejected`, `awaiting_approval`, `failed`, `cancelled`.
+- Evidence artifacts are files with SHA-256 hashes, downloadable from the UI/API.
+- The verifier is a separate agent and re-runs the checks itself.
+- The decision agent reads only verifier verdicts.
+- Every state change is written to the `events` table and JSONL log; the UI timeline shows those real events.
+- Approval gate: approve resumes without re-running decided tasks; reject fails the workflow.
 
-## Human approval gate
+## Verified results (2026-12-23, Python 3.12.3, Linux VM)
 
-Release publish requires explicit human approval. The workflow blocks until approved or rejected. Rejected paths are recorded honestly.
-
-## Live demo
-
-- **URL:** https://pontiac-cool-normally-equivalent.trycloudflare.com (ephemeral Cloudflare tunnel; works while local server runs)
-- **Repository:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon.git
-- **Video:** 3-minute walkthrough (proofgrid-walkthrough.mp4)
-
-## Test results
-
-| Suite | Tests | Passed | Failed |
-|---|---|---|---|
-| Full suite | 19 | 19 | 0 |
-| End-to-end (clean fixture) | → release_ready | ✅ | — |
-| End-to-end (defective fixture) | → blocked | ✅ | — |
-
-## Tech stack
-
-Python 3.15, FastAPI, SQLAlchemy/SQLite, Alembic, Pydantic, uvicorn, pytest; vanilla HTML/JS; uv.
+| Check | Result |
+|---|---|
+| `pytest tests` | 27 passed |
+| `evaluation/run_eval.py` | 10/10 scenarios passed |
+| `smoke_test.py` | 6/6 checks passed |
+| Browser run (clean fixture) | 7 tasks, `release_ready`, 12 evidence artifacts, 17 events |
+| HTTP run (clean / defective) | ~3.5 s / ~3.4 s, `release_ready` / `blocked` with 2 conditions |
 
 ## Honest limitations
 
-- No live model provider by default (deterministic core works offline)
-- No container/VM sandbox (process isolation only)
-- Single-user demo workspace
-- No live data connectors (intake is local path or ZIP)
-- Deployment target pending account authorization
+- No authentication (single-user demo; do not expose publicly without a proxy).
+- No container sandbox; submitted code runs pytest as a subprocess on the host VM.
+- No LLM wired in; checks are deterministic.
+- No public URL yet; video file exists but was not re-verified or uploaded.
+- Full list: `KNOWN_LIMITATIONS.md`.
 
-## Rubric alignment
+## Links
 
-| Criterion | Weight | How ProofGrid addresses it |
-|---|---|---|
-| Technical Architecture | 35% | Genuine multi-agent orchestration, durable state, evidence records, deterministic validation |
-| Innovation | 25% | Proof-carrying execution — structural property, not a feature veneer |
-| Real-World Utility | 25% | Concrete user (engineering teams), concrete problem (release uncertainty), functional workflow |
-| Execution & Demo Clarity | 15% | Live URL, working API, real evidence, video walkthrough |
+- Repository: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
+- Public URL: not available yet (preview is private to the signed-in owner)
+- Video: `proofgrid-walkthrough.mp4` in the repo, not yet uploaded

@@ -1,77 +1,69 @@
 # ProofGrid
 
-[![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)](https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon/actions)
-[![Python 3.15](https://img.shields.io/badge/python-3.15-blue)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/fastAPI-0.115.0-green)](https://fastapi.tiangolo.com)
-[![SQLite](https://img.shields.io/badge/db-sqlite-lightgrey)](https://sqlite.org)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
-[![Hackathon: Zyrelyx 2026](https://img.shields.io/badge/hackathon-Zyrelyx%202026-orange)](https://zyrelyx-global-ai-hackathon.devpost.com)
-
 Proof-carrying agent execution platform for autonomous release-readiness engineering.
 
 An AI agent must not claim "done" from a model response alone. Every consequential action produces inspectable evidence, passes deterministic validation, and becomes part of a persistent execution record. An independent verifier re-checks every critical claim — the generator is never its own validator.
 
+Built for the Zyrelyx Global AI Hackathon 2026 (build window Dec 1–31, 2026; deadline Dec 31, 2026, 9:45 PM Myanmar time).
+
 ## Status
 
-**Built for the Zyrex Global AI Hackathon 2026** (Dec 1–31, 2026).  
-**Status:** Functional vertical slice — all core flows implemented, tested, and verified.
+- **Working vertical slice**, verified in this build environment: 27 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and a full workflow was run through the UI in a real browser.
+- **Local single-user demo.** There is no login in this build (see Security). Do not expose it to the internet without an authenticating reverse proxy.
+- **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step).
 
-## Quick Start (Local)
+## Quick Start
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon.git
 cd Zyrelyx-Global-AI-Hackathon
 
-# 2. Create virtual environment and install dependencies
-uv venv
-uv pip install -e . --no-deps
+# 2. Create a virtual environment and install dependencies
+python3 -m venv .venv
+.venv/bin/pip install -e .
 
-# 3. Configure (copy example; never commit real values)
+# 3. Configure (copy the example; never commit real values)
 cp .env.example .env
 
-# 4. Initialize the database
-python -m proofgrid.cli db init
+# 4. Start the server (creates the SQLite schema on first start)
+.venv/bin/python -m uvicorn proofgrid.api.app:app --host 127.0.0.1 --port 8137
 
-# 5. Start the server
-python -m uvicorn proofgrid.api.app:app --reload --port 8137
-
-# 6. Open http://127.0.0.1:8137
+# 5. Open http://127.0.0.1:8137
 ```
 
-Or use the deployment script:
+On Windows use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
+`./deploy.sh 8137` does steps 2–4 for you.
 
-```bash
-./deploy.sh 8137
-```
+By default, project intake accepts only paths under `evaluation/fixtures` and `data/uploads` (plus uploaded `.zip` files). Set `PROOFGRID_ALLOWED_SOURCE_ROOTS` to add your own project folders.
 
 ## What ProofGrid Does
 
-| Step | What Happens |
-|------|-------------|
-| 1. Submit | User provides a project folder or ZIP archive |
-| 2. Inspect | Repository inspector inventories all files |
-| 3. Analyze | Static analyzer compile-checks every .py file and scans for secrets |
-| 4. Test | Test executor runs the real pytest suite |
-| 5. Audit | Dependency auditor checks imports vs installed packages |
-| 6. Remediate | Remediation proposer creates advisory unified diffs |
-| 7. Verify | Independent verifier re-runs every check (generator ≠ validator) |
-| 8. Decide | Release decision agent issues `release_ready` or `blocked` |
-| 9. Approve | Human approval gate before release publish |
+| Step | Agent | What Happens |
+|------|-------|-------------|
+| 1. Submit | — | User provides a project path (allowed roots) or uploads a ZIP |
+| 2. Inspect | `repository_inspector` | Lists files, sizes, types, key-file samples |
+| 3. Analyze | `static_analyzer` | Compile-checks every `.py` file and scans for hardcoded secrets |
+| 4. Test | `test_executor` | Runs the project's real pytest suite and records actual output |
+| 5. Audit | `dependency_auditor` | Compares imports with installed packages and `requirements.txt` |
+| 6. Remediate | `remediation_proposer` | Produces advisory unified diffs (never writes to the project) |
+| 7. Verify | `independent_verifier` | Re-runs every critical check independently (generator ≠ validator) |
+| 8. Decide | `release_decision` | Issues `release_ready` or `blocked` with conditions |
+| 9. Approve | human | Release publish needs explicit approval (demo mode logs auto-approval) |
 
 ## Core Innovation: Proof-Carrying Execution
 
 Every agent result carries evidence:
 
-- A successful test → links to actual pytest output
+- A successful test → links to the actual pytest output
 - A dependency warning → links to real package metadata
 - A code finding → references real files and lines
-- A completed remediation → includes a real unified diff
-- A release approval → satisfies explicit validation conditions
+- A proposed remediation → includes a real unified diff
+- A release decision → aggregates the independent verifier's verdicts
 
-**Statuses:** `proposed` → `executed` → `verified` / `rejected` / `awaiting_approval` / `failed`
-
-An agent cannot mark a task complete from a model response alone.
+Every evidence artifact is stored as a file with a SHA-256 hash. Task statuses are
+`pending`, `running`, `executed`, `verified`, `rejected`, `awaiting_approval`, `failed`, `cancelled`.
+The orchestrator never treats proposed work as executed work.
 
 ## Architecture
 
@@ -79,64 +71,51 @@ An agent cannot mark a task complete from a model response alone.
 User → Frontend → FastAPI API → Orchestration Engine → DAG → Specialist Agents
                                                       ↓
                                               SQLite + Event Log
-                                              Evidence Artifacts
+                                              Evidence Artifacts (SHA-256)
 ```
 
-Seven specialist agents, each with defined identity, tools, permissions, and success conditions:
-- `repository_inspector`
-- `static_analyzer`
-- `test_executor`
-- `dependency_auditor`
-- `remediation_proposer`
-- `independent_verifier`
-- `release_decision`
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram, agent contracts, and data model.
 
-## Test Suite
+## Tests and Evaluation
 
 ```bash
-PYTHONPATH=src .venv/Scripts/python.exe -m pytest tests -v
+.venv/bin/python -m pytest tests -q -p no:warnings   # 27 tests
+.venv/bin/python evaluation/run_eval.py              # 10 real scenarios -> results.jsonl
+.venv/bin/python smoke_test.py                       # end-to-end smoke test
 ```
 
-**15 tests passing** — unit, integration, end-to-end, and adversarial.
+Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
+
+- `pytest`: 27 passed, 0 failed
+- `evaluation/run_eval.py`: 10/10 scenarios passed (clean → `release_ready`; defective → `blocked`; prompt injection → `blocked`; archive traversal / outside-root / corrupt archive / invalid path rejected; approval gate blocks then resumes; reject fails the workflow)
+- `smoke_test.py`: all 6 checks passed
+- Live HTTP run on port 3000: clean workflow ~3.5 s, 12 evidence artifacts, 17 events
 
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
-| `ARCHITECTURE.md` | System architecture with Mermaid diagram |
-| `SECURITY.md` | Threat model and controls |
-| `TESTING.md` | How to run tests and evaluation |
-| `THIRD_PARTY_NOTICES.md` | All external dependency disclosures |
-| `KNOWN_LIMITATIONS.md` | Honest limitations and scope |
-| `DECISIONS.md` | Key architectural decisions |
-| `BUILD_LOG.md` | Development timeline |
-| `PRODUCT_SELECTION.md` | Product decision matrix |
-| `JUDGE_REVIEW.md` | Independent self-review against rubric |
-| `DEVPOST.md` | Competition submission copy |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, agents, orchestration, data model |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threat model and what is / is not implemented |
+| [docs/TESTING.md](docs/TESTING.md) | How to run tests and the evaluation harness |
+| [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | External and reused-component disclosures |
+| [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) | Honest limits of this build |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Key design decisions |
+| [docs/BUILD_LOG.md](docs/BUILD_LOG.md) | Build timeline |
+| [docs/PRODUCT_SELECTION.md](docs/PRODUCT_SELECTION.md) | Product decision matrix |
+| [docs/JUDGE_REVIEW.md](docs/JUDGE_REVIEW.md) | Self-review against the rubric (not real judges) |
+| [docs/DEVPOST.md](docs/DEVPOST.md) | Submission copy |
+
+## Security Note
+
+This is a single-user demo build with **no authentication**. Anyone who can reach the API can create workspaces and run workflows. It binds to localhost by default. Input is restricted (allowed source roots, zip-only uploads with generated file names, archive traversal/bomb checks, no shell strings), but do not put it on the public internet without an authenticating proxy.
 
 ## Third-Party Disclosures
 
 External dependencies: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alembic, httpx, python-multipart, pytest.
-
-Reusable prior own work (disclosed, not competition-core): CEIT-Agentic-Systems-Lab agent-runtime patterns.
-
-See `THIRD_PARTY_NOTICES.md` for full disclosures.
-
-## Known Limitations
-
-- No live model provider by default (deterministic core works offline)
-- No container/VM sandbox (Docker unavailable on build host)
-- Single-user demo workspace (multi-tenancy is post-competition)
-- No live data connectors (intake is local path or ZIP)
-- Deployment target pending account authorization
-
-See `KNOWN_LIMITATIONS.md` for details.
+Reused prior own work (disclosed, generic infrastructure only): CEIT-Agentic-Systems-Lab agent-runtime patterns.
+See [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).
 
 ## License
 
-MIT. Internal competition build.
-
----
-
-**Built for the Zyrex Global AI Hackathon 2026.**  
-Deadline: December 31, 2026, 9:45 PM Myanmar time (UTC+06:30).
+MIT. See [LICENSE](LICENSE).
