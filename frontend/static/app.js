@@ -54,22 +54,30 @@ el("createWs").onclick = async () => {
 
 el("addProject").onclick = async () => {
   const wsId = el("workspace").value;
+  if (!wsId) { el("projStatus").textContent = "Create or select a workspace first."; return; }
   const name = el("projName").value.trim() || "submitted-project";
   const path = el("projPath").value.trim();
   const file = el("projZip").files[0];
   let source = path;
-  if (file) {
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch(BASE + "/uploads", { method: "POST", body: fd });
-    if (!res.ok) throw new Error("upload failed");
-    const info = await res.json();
-    source = info.saved_path;
+  try {
+    if (file) {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(BASE + "/uploads", { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      const info = await res.json();
+      source = info.saved_path;
+    }
+    if (!source) { el("projStatus").textContent = "Provide a project path under the allowed roots or upload a .zip."; return; }
+    const proj = await api("/projects", { method: "POST", body: { workspace_id: wsId, name, source_path: source, kind: file ? "archive" : "path" } });
+    el("projStatus").textContent = `Project added: ${proj.name} (${proj.kind})`;
+    el("runBtn").disabled = false;
+    currentProject = proj;
+  } catch (e) {
+    el("projStatus").textContent = `Error: ${e.message}`;
+    el("runBtn").disabled = true;
+    currentProject = null;
   }
-  const proj = await api("/projects", { method: "POST", body: { workspace_id: wsId, name, source_path: source, kind: file ? "archive" : "path" } });
-  el("projStatus").textContent = `Project added: ${proj.name} (${proj.kind})`;
-  el("runBtn").disabled = false;
-  currentProject = proj;
 };
 
 let currentProject = null;
@@ -82,13 +90,18 @@ el("runBtn").onclick = async () => {
   el("reportArea").classList.add("hidden");
   el("approvalArea").classList.add("hidden");
   el("status").textContent = "Creating workflow…";
-  const wf = await api("/workflows", { method: "POST", body: { project_id: currentProject.id } });
-  currentWorkflow = wf;
-  el("status").textContent = "Running workflow…";
-  const result = await api(`/workflows/${wf.id}/run`, { method: "POST" });
-  currentWorkflow = result;
-  renderWorkflow(result);
-  pollWorkflow(wf.id);
+  try {
+    const wf = await api("/workflows", { method: "POST", body: { project_id: currentProject.id } });
+    currentWorkflow = wf;
+    el("status").textContent = "Running workflow…";
+    const result = await api(`/workflows/${wf.id}/run`, { method: "POST" });
+    currentWorkflow = result;
+    renderWorkflow(result);
+    pollWorkflow(wf.id);
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+    el("runBtn").disabled = false;
+  }
 };
 
 el("cancelBtn").onclick = async () => {
@@ -98,12 +111,16 @@ el("cancelBtn").onclick = async () => {
 };
 
 el("approveBtn").onclick = async () => {
-  await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: true, decided_by: "human" } });
-  pollWorkflow(currentWorkflow.id);
+  try {
+    await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: true, decided_by: "human" } });
+    pollWorkflow(currentWorkflow.id);
+  } catch (e) { el("status").textContent = `Error: ${e.message}`; }
 };
 el("rejectBtn").onclick = async () => {
-  await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: false, decided_by: "human" } });
-  pollWorkflow(currentWorkflow.id);
+  try {
+    await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: false, decided_by: "human" } });
+    pollWorkflow(currentWorkflow.id);
+  } catch (e) { el("status").textContent = `Error: ${e.message}`; }
 };
 
 async function pollWorkflow(id) {
@@ -222,12 +239,15 @@ async function loadEvidence(id) {
 }
 
 async function loadEvents(id) {
-  // server events endpoint not yet implemented; show tasks-derived mini log
-  const tasks = await api(`/workflows/${id}/tasks`);
+  const events = await api(`/workflows/${id}/events`);
   const box = el("eventLog");
-  const lines = tasks.map((t) => `[task] ${t.agent_name} → ${t.status}`);
+  const lines = events.map((e) => {
+    const t = (e.timestamp || "").replace("T", " ").slice(0, 19);
+    return `${t}  ${e.type}  ${JSON.stringify(e.payload)}`;
+  });
   box.textContent = lines.length ? lines.join("\n") : "no events yet";
 }
 
+el("shell").classList.remove("hidden");
 loadHealth();
-loadWorkspaces();
+loadWorkspaces().catch((e) => { el("status").textContent = `Error loading workspaces: ${e.message}`; });

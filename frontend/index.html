@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ProofGrid — Proof-Carrying Agent Execution</title>
+<link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; }
   body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; color: var(--foreground, #111); background: var(--card, #fff); }
@@ -40,6 +41,7 @@
   .stat .n { font-size: 20px; font-weight: 700; color: var(--accent); }
   .stat .l { font-size: 12px; color: var(--muted-foreground); }
   textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+  #shell { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
@@ -116,6 +118,6 @@
     <div id="eventLog" class="mono" style="white-space: pre-wrap; font-size: 12px;"></div>
   </section>
 </main>
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>
