@@ -1,68 +1,47 @@
-# ProofGrid — Performance Benchmarks
+# ProofGrid — Performance Notes
 
-Reproducible performance measurements. No fabricated numbers.
+Measured on the build VM on 2026-12-23. Not a benchmark against other systems.
 
-## Measurement Methodology
+## Environment
 
-All benchmarks run on the build machine:
-- CPU: Intel i5-11400H (12 threads)
-- RAM: 8 GB DDR4-3200
-- Disk: 25 GB free (C: drive, 94% full)
-- Python: 3.15.2
-- Database: SQLite (WAL mode)
+- Linux VM, 2 vCPU, 4 GB RAM
+- Python 3.12.3
+- SQLite (WAL mode)
+- No network calls during runs (model provider = none)
 
-## Results (2026-12-21)
+## End-to-end workflow (over HTTP, server on port 3000)
 
-### End-to-end workflow latency
+| Fixture | Decision | Duration | Evidence artifacts | Events |
+|---|---|---:|---:|---:|
+| clean_project | release_ready | ~3.5 s | 12 | 17 |
+| defective_project | blocked (2 conditions) | ~3.4 s | 12 | 17 |
 
-| Fixture | Decision | Duration | Evidence Artifacts |
-|---|---|---|---|
-| clean_project | release_ready | ~2.5s | 12 |
-| defective_project | blocked | ~2.8s | 12 |
+## Evaluation harness (`evaluation/run_eval.py`)
 
-### Individual operation latency
+| Scenario | Duration |
+|---|---:|
+| clean_project | ~5.1 s |
+| defective_project | ~5.5 s |
+| prompt_injection_readme | ~4.9 s |
+| approval_gate_block_approve_resume | ~4.7 s |
+| approval_gate_reject | ~4.3 s |
+| non-workflow scenarios (path / archive / tool-input checks) | < 1 s each |
 
-| Operation | Duration | Cached |
-|---|---|---|
-| Health check | <50ms | N/A |
-| Agents catalog | <50ms | N/A |
-| Tools catalog | <50ms | N/A |
-| Project inspection | ~500ms | No |
-| Static analysis (compile + secret scan) | ~1.0s | No |
-| Test execution (pytest) | ~1.5s | No |
-| Dependency audit | ~300ms | No |
-| Release decision | <100ms | No |
+Durations include project copy, subprocess pytest runs (two runs per workflow: test agent and verifier) and evidence writes. The harness numbers are slower than the HTTP numbers because they were measured while other checks ran on the same VM.
 
-### Test suite performance
+## Limits
 
-| Suite | Tests | Duration | Tests/sec |
-|---|---|---|---|
-| Full suite | 19 | ~14s | 1.36 |
-| Unit tests (tools) | 10 | ~0.5s | 20 |
-| Engine tests | 9 | ~13s | 0.7 |
+- One workflow at a time, synchronous request.
+- No queue, no worker pool, no caching of test results.
+- `PROOFGRID_MAX_WORKFLOWS` is configured but not enforced.
+- Per-task timeout is `PROOFGRID_TASK_TIMEOUT_SECONDS` (default 300 s).
 
-## Scalability Notes
-
-- Single-process engine: one workflow at a time
-- SQLite: suitable for single-user demo; not for concurrent production use
-- No background job server: workflows run synchronously within request timeouts
-- Max concurrent workflows: configurable (default 5)
-- Task timeout: configurable (default 300 seconds)
-- Max retries: configurable (default 3)
-
-## Resource Usage
-
-| Resource | Typical Usage |
-|---|---|
-| Memory | ~100-200 MB (Python + SQLite) |
-| CPU | Spikes during pytest execution, otherwise idle |
-| Disk | ~5 MB per workflow (evidence artifacts) |
-| Network | None (offline-first) |
-
-## How to Reproduce
+## Reproduce
 
 ```bash
-cd proofgrid
-PYTHONPATH=src .venv/Scripts/python.exe -m pytest tests -v
-PYTHONPATH=src .venv/Scripts/python.exe smoke_test.py
+.venv/bin/python -m pytest tests -q -p no:warnings
+.venv/bin/python evaluation/run_eval.py
+.venv/bin/python smoke_test.py
 ```
+
+Actual per-scenario durations are written to `evaluation/results.jsonl` on each run.

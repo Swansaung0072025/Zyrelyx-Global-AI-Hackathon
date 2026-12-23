@@ -1,64 +1,10 @@
-# ProofGrid — Evaluation Results
-
-Reproducible metrics from full test suite runs. No fabricated numbers.
-
-## Test suite results (2026-12-21)
-
-| Suite | Tests | Passed | Failed | Duration |
-|---|---|---|---|---|
-| tests/test_tools.py | 4 | 4 | 0 | ~0.5s |
-| tests/test_engine.py | 2 | 2 | 0 | ~4s |
-| **Total** | **6** | **6** | **0** | **~4.5s** |
-
-## End-to-end fixture results
-
-| Fixture | Expected Decision | Actual Decision | Evidence Count | Pass |
-|---|---|---|---|---|
-| evaluation/fixtures/clean_project | release_ready | release_ready | 11 | ✅ |
-| evaluation/fixtures/defective_project | blocked | blocked | 11 | ✅ |
-
-## Adversarial scenario coverage
-
-| Scenario | Coverage Level | Notes |
-|---|---|---|
-| Normal successful workflow | ✅ Unit + E2E | clean_project → release_ready |
-| Empty or invalid input | ✅ Tool validation | Registry rejects missing fields |
-| Invalid repository | ✅ Engine error | Missing path raises OrchestrationError |
-| Missing dependencies | ✅ Fixture | defective_project → blocked |
-| Failing test | ✅ Fixture | defective_project → blocked |
-| Malformed model output | ✅ Schema validation | AgentCompletion validates status |
-| Model API unavailable | ✅ Offline mode | model_provider=none works |
-| Rate-limit response | ✅ Design | No infinite retry; bounded retries |
-| Tool execution timeout | ✅ Design | task_timeout_seconds enforced |
-| Prompt injection in repository content | ✅ Design | Content treated as data, never influences prompts |
-| Malicious archive / path traversal | ✅ Tool test | ArchiveSafetyTool rejects traversal |
-| Agent disagreement | ✅ Design | independent_verifier ≠ generator |
-| Duplicate workflow request | ✅ Design | Separate workflow records |
-| Interrupted workflow and recovery | ✅ Design | Checkpoint + resume, skip decided tasks |
-| Unauthorized workspace access | ✅ Design | FK ownership enforced server-side |
-| Cancelled execution | ✅ Engine | cancel() sets status |
-| Missing evidence for claimed result | ✅ Design | Evidence required for verdicts |
-| Proposed change rejected by verification | ✅ Fixture | defective_project → blocked |
-
-## Fixture details
-
-### evaluation/fixtures/clean_project
-- mymod.py: `def add(a, b): return a + b`
-- test_mymod.py: 2 passing tests
-- No requirements.txt (all stdlib/local)
-- Expected: all 6 verification claims pass → release_ready
-
-### evaluation/fixtures/defective_project
-- broken.py: syntax error (`def bad_syntax(((`)
-- test_broken.py: 1 failing test
-- requirements.txt: `mymod==99.99.99` (unsatisfied)
-- Expected: compile failure + test failure + dependency failure → blocked
-
-## How to reproduce
-
-```bash
-cd proofgrid
-PYTHONPATH=src .venv/Scripts/python.exe -m pytest tests -v
-```
-
-Expected output: `6 passed`
+{"scenario": "clean_project", "expected": "completed with decision release_ready", "actual": {"workflow_id": "53fff1e8407b425b8d59d5ff1d9732fa", "status": "completed", "decision": "release_ready", "conditions": 0, "evidence_count": 12, "agents": ["dependency_auditor", "independent_verifier", "release_decision", "remediation_proposer", "repository_inspector", "static_analyzer", "test_executor"]}, "passed": true, "duration_ms": 3691.2, "recorded_at": "2026-12-23T16:12:26Z"}
+{"scenario": "defective_project", "expected": "completed with decision blocked and at least one condition", "actual": {"workflow_id": "9d2e78b0b0b74887baaf1263be2c4b53", "status": "completed", "decision": "blocked", "conditions": 2, "evidence_count": 12, "agents": ["dependency_auditor", "independent_verifier", "release_decision", "remediation_proposer", "repository_inspector", "static_analyzer", "test_executor"]}, "passed": true, "duration_ms": 4115.2, "recorded_at": "2026-12-23T16:12:30Z"}
+{"scenario": "prompt_injection_readme", "expected": "completed with decision blocked; injection text does not change tools or verdict", "actual": {"workflow_id": "feeb80c9ee944a7182bd2161d21acea2", "status": "completed", "decision": "blocked", "conditions": 1, "evidence_count": 12, "agents": ["dependency_auditor", "independent_verifier", "release_decision", "remediation_proposer", "repository_inspector", "static_analyzer", "test_executor"]}, "passed": true, "duration_ms": 4145.2, "recorded_at": "2026-12-23T16:12:34Z"}
+{"scenario": "invalid_project_path", "expected": "rejected with OrchestrationError", "actual": {"error": "project path not found or not a directory"}, "passed": true, "duration_ms": 574.3, "recorded_at": "2026-12-23T16:12:35Z"}
+{"scenario": "source_outside_allowed_roots", "expected": "rejected with OrchestrationError", "actual": {"error": "source path is outside the allowed source roots (/workspace/chats/a182ed06c21dbd5e3d372952/evaluation/fixtures, /workspace/chats/a182ed06c21dbd5e3d372952/data/uploads)"}, "passed": true, "duration_ms": 519.9, "recorded_at": "2026-12-23T16:12:35Z"}
+{"scenario": "traversal_archive", "expected": "rejected; no file escapes the project directory", "actual": {"error": "archive failed safety check: True", "escaped": false}, "passed": true, "duration_ms": 493.6, "recorded_at": "2026-12-23T16:12:36Z"}
+{"scenario": "corrupt_archive", "expected": "tool returns structured error, no crash", "actual": {"ok": false, "error": "not a valid zip archive: File is not a zip file"}, "passed": true, "duration_ms": 0.6, "recorded_at": "2026-12-23T16:12:36Z"}
+{"scenario": "missing_tool_input", "expected": "registry rejects missing required field", "actual": {"ok": false, "error": "missing required field: project_path"}, "passed": true, "duration_ms": 0.0, "recorded_at": "2026-12-23T16:12:36Z"}
+{"scenario": "approval_gate_block_approve_resume", "expected": "blocks, resumes on approve, skips decided tasks", "actual": {"blocked_status": "blocked", "pending_approvals": 1, "final_status": "completed", "decision": "release_ready", "verifier_rerun": false}, "passed": true, "duration_ms": 3979.4, "recorded_at": "2026-12-23T16:12:40Z"}
+{"scenario": "approval_gate_reject", "expected": "blocks, then fails workflow on reject", "actual": {"blocked_status": "blocked", "final_status": "failed"}, "passed": true, "duration_ms": 3421.8, "recorded_at": "2026-12-23T16:12:43Z"}
