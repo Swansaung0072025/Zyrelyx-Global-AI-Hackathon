@@ -17,6 +17,7 @@ State as of 2026-12-24. Only boxes backed by a real check are ticked.
 - [x] Screenshots refreshed: `docs/screenshot-home.png`, `docs/screenshot-workflow.png` (2026-12-24, current UI)
 - [x] Submission copy: `docs/DEVPOST.md`
 - [x] Repo secret grep: only intentional test fixtures
+- [x] PR #1 merged into `main` on 2026-12-24 (`main` at `bbe1700`); CI passed for tests on Python 3.10–3.14, security, and lint
 
 ## Not done (manual or external)
 

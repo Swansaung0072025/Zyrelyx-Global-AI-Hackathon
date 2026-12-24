@@ -42,6 +42,7 @@
 - CI lint step fixed: `uvx ruff check src/ tests/ || true` (previous `uv pip install ruff` failed with no venv)
 - Docs updated and `VIDEO_PLAN.md` rewritten (stale tunnel URL and Windows-only paths removed); screenshots refreshed
 - Verified: 36 tests pass, 10/10 eval scenarios pass, smoke test passes; gate 401/200 over HTTP with key set; browser one-click clean and defective demos, history and View work
+- CI green on Python 3.10–3.14, security, and lint for `bbe1700`; PR #1 merged into `main` on 2026-12-24
 - Not done: public hosting (no hosting token; Netlify URL returned 404), video re-record/upload, Devpost submission, eligibility confirmation
 
 ## Remaining (per playbook schedule)

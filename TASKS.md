@@ -22,7 +22,8 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 - [x] 36 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
 - [x] HTTP end-to-end verified with gate on and off; browser run verified with refreshed screenshots
 - [x] Docs corrected to match the code (`VIDEO_PLAN.md` rewritten; stale tunnel URL removed)
-- [x] CI lint step fixed (`uvx ruff check`, no venv install error)
+- [x] CI lint step fixed (`uvx ruff check`, no venv install error); CI green on Python 3.10–3.14, security, lint
+- [x] PR #1 merged into `main` (2026-12-24, `main` at `bbe1700`)
 
 ## Not done (manual or external)
 - [ ] Public deployment (needs hosting account). Preview is private to the signed-in owner. Netlify URL returned 404 on 2026-12-24.
