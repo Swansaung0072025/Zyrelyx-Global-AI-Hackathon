@@ -10,16 +10,19 @@
 # Options:
 #   --dry-run       Print the commands that would run; change nothing.
 #   --port N        Use port N instead of 8137.
+#   --data-dir DIR  Use DIR for data (default: .local-deploy/data). Use a
+#                   throwaway dir for testing so the live database is untouched.
 #   -h, --help      Show this help.
 
 set -euo pipefail
 umask 077
 
 PORT=8137
+DATA_DIR=""
 DRY_RUN=0
 
 usage() {
-  sed -n '2,24p' "$0"
+  sed -n '2,15p' "$0"
 }
 
 while [ $# -gt 0 ]; do
@@ -38,6 +41,18 @@ while [ $# -gt 0 ]; do
       ;;
     --port=*)
       PORT="${1#*=}"
+      shift
+      ;;
+    --data-dir)
+      if [ $# -lt 2 ]; then
+        echo "Missing value for --data-dir"
+        exit 2
+      fi
+      DATA_DIR="$2"
+      shift 2
+      ;;
+    --data-dir=*)
+      DATA_DIR="${1#*=}"
       shift
       ;;
     -h|--help)
@@ -65,7 +80,14 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL="$ROOT/.local-deploy"
-DATA="$LOCAL/data"
+if [ -z "$DATA_DIR" ]; then
+  DATA="$LOCAL/data"
+else
+  case "$DATA_DIR" in
+    /*) DATA="$DATA_DIR" ;;
+    *) DATA="$ROOT/$DATA_DIR" ;;
+  esac
+fi
 KEY_FILE="$LOCAL/access-key.txt"
 
 if [ "$PORT" -eq 8137 ]; then
@@ -220,6 +242,20 @@ echo "Server log: $SERVER_LOG"
 echo "Tunnel log: $TUNNEL_LOG"
 echo "URL file: $URL_FILE"
 
-# Run the public smoke test with the fresh URL and key.
-PUBLIC_URL="$URL" PROOFGRID_ACCESS_KEY="$KEY" \
-  "$ROOT/.venv/bin/python" "$ROOT/public_smoke_test.py"
+# Give the tunnel hostname a moment to resolve before the smoke test.
+sleep 5
+
+# Run the public smoke test with the fresh URL and key. Retry a few times,
+# because a freshly created quick tunnel can take a few seconds to resolve.
+for attempt in 1 2 3; do
+  if PUBLIC_URL="$URL" PROOFGRID_ACCESS_KEY="$KEY" \
+       "$ROOT/.venv/bin/python" "$ROOT/public_smoke_test.py"; then
+    exit 0
+  fi
+  if [ "$attempt" -lt 3 ]; then
+    echo "Smoke test attempt $attempt failed; retrying in 5 seconds."
+    sleep 5
+  fi
+done
+echo "The public smoke test did not pass. See $SERVER_LOG and $TUNNEL_LOG"
+exit 1
