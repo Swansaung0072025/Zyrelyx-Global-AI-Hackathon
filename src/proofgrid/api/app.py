@@ -58,6 +58,19 @@ if config.app_env.lower() == "production" and not config.access_key:
 app = FastAPI(title="ProofGrid", version="0.1.0")
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Add baseline security headers to every response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if config.app_env.lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 # Same-origin by default. Extra origins must be listed explicitly.
 if config.cors_origins:
     app.add_middleware(

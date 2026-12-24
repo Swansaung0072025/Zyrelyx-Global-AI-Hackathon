@@ -20,6 +20,7 @@
   label { display: block; font-size: 13px; color: var(--muted-foreground); margin: 8px 0 4px; }
   input[type=text], input[type=url], select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
   button { font-size: 14px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
   button.danger { color: #b91c1c; }
@@ -82,12 +83,12 @@
         <button class="primary" id="addProject" style="margin-top: 16px;">Add project</button>
       </div>
     </div>
-    <div id="projStatus" style="font-size: 12px; color: var(--muted-foreground); min-height: 18px;"></div>
+    <div id="projStatus" style="font-size: 12px; color: var(--muted-foreground); min-height: 18px;" role="status" aria-live="polite"></div>
     <div style="margin-top: 10px;">
       <button class="primary" id="runBtn" disabled>Run release-readiness workflow</button>
       <button class="small" id="cancelBtn" style="margin-left: 8px;">Cancel</button>
     </div>
-    <div id="status"></div>
+    <div id="status" role="status" aria-live="polite"></div>
   </section>
 
   <section class="wide">
@@ -95,7 +96,7 @@
     <p class="muted" style="margin: 0 0 10px;">Run a bundled fixture with one click. No typing needed. Each run creates a new workspace if none exists.</p>
     <button class="primary" id="demoClean">Run clean demo → release_ready</button>
     <button id="demoDefective" style="margin-left: 8px;">Run defective demo → blocked</button>
-    <div id="demoStatus" class="muted" style="min-height: 18px; margin-top: 8px;"></div>
+    <div id="demoStatus" class="muted" style="min-height: 18px; margin-top: 8px;" role="status" aria-live="polite"></div>
   </section>
 
   <section>
