@@ -197,9 +197,10 @@ nohup env \
   >"$SERVER_LOG" 2>&1 &
 echo $! > "$SERVER_PID"
 
-# Wait for /health.
+# Wait for /health (require HTTP 200).
 for _ in $(seq 1 60); do
-  if curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/health"; then
+  HTTP_CODE="$(curl -s -m 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/health" || true)"
+  if [ "$HTTP_CODE" = "200" ]; then
     break
   fi
   if ! kill -0 "$(cat "$SERVER_PID")" 2>/dev/null; then
@@ -208,7 +209,7 @@ for _ in $(seq 1 60); do
   fi
   sleep 1
 done
-if ! curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/health"; then
+if [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/health" || true)" != "200" ]; then
   echo "The server did not become healthy. See $SERVER_LOG"
   exit 1
 fi
