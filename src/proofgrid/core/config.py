@@ -33,6 +33,11 @@ class Config:
     max_workflows: int = int(_env("PROOFGRID_MAX_WORKFLOWS", "5"))
     max_file_bytes: int = int(_env("PROOFGRID_MAX_FILE_BYTES", "10485760"))
 
+    # Shared access key. Empty = gate off (local development only). When set,
+    # every route except /health needs HTTP Basic auth (user "proofgrid",
+    # password = key) or the X-ProofGrid-Key header. Required in production.
+    access_key: str = _env("PROOFGRID_ACCESS_KEY", "")
+
     # Comma-separated roots that project intake may read from. Anything outside
     # these roots is rejected so a caller cannot inspect arbitrary host folders.
     allowed_source_roots: tuple[str, ...] = tuple(

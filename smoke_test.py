@@ -23,6 +23,7 @@ sys.path.insert(0, "src")
 
 from fastapi.testclient import TestClient
 from proofgrid.api.app import app
+from proofgrid.core.config import config
 from proofgrid.db.session import init_engine, session_local, Base, get_engine
 from proofgrid.db.models import User, Workspace, Project
 from proofgrid.orchestration.engine import WorkflowEngine
@@ -52,13 +53,20 @@ def main():
 
     # 1. Health endpoint
     print("\n[1/6] Health endpoint...")
-    client = TestClient(app)
+    auth = {"X-ProofGrid-Key": config.access_key} if config.access_key else {}
+    client = TestClient(app, headers=auth)
     resp = client.get("/health")
     check(resp.status_code == 200, "Health returns 200")
     data = resp.json()
     check(data["status"] == "ok", f"Status is '{data['status']}'")
     check("database" in data, "Database URL reported")
     check("model_provider" in data, "Model provider reported")
+    if config.access_key:
+        anon = TestClient(app)
+        resp = anon.get("/agents")
+        check(resp.status_code == 401, "Access gate rejects a request without the key")
+        resp = anon.get("/agents", headers={"X-ProofGrid-Key": "wrong-key"})
+        check(resp.status_code == 401, "Access gate rejects a wrong key")
 
     # 2. Agents catalog
     print("\n[2/6] Agents catalog...")

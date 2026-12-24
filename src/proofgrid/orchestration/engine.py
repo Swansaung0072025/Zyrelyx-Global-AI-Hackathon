@@ -67,8 +67,15 @@ def _iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+WORKFLOW_ACTIVE_STATUSES = frozenset({WORKFLOW_PENDING, WORKFLOW_RUNNING, WORKFLOW_BLOCKED})
+
+
 class OrchestrationError(Exception):
     pass
+
+
+class WorkflowLimitError(OrchestrationError):
+    """Raised when the active workflow limit is reached."""
 
 
 class WorkflowEngine:
@@ -235,9 +242,22 @@ class WorkflowEngine:
             ],
         }
 
+    def active_workflow_count(self) -> int:
+        return (
+            self.session.query(Workflow)
+            .filter(Workflow.status.in_(tuple(WORKFLOW_ACTIVE_STATUSES)))
+            .count()
+        )
+
     def create_workflow(
         self, project: Project, definition: dict[str, Any] | None = None
     ) -> Workflow:
+        active = self.active_workflow_count()
+        if active >= config.max_workflows:
+            raise WorkflowLimitError(
+                f"active workflow limit reached ({active}/{config.max_workflows}); "
+                "finish or cancel an active workflow first"
+            )
         definition = definition or self.default_definition(project.source_path)
         workflow = Workflow(
             workspace_id=project.workspace_id,

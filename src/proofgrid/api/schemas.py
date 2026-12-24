@@ -63,6 +63,15 @@ class WorkflowOut(BaseModel):
         from_attributes = True
 
 
+class WorkflowSummaryOut(BaseModel):
+    id: str
+    project_id: str
+    project_name: str
+    status: str
+    decision: str | None = None
+    created_at: str | None = None
+
+
 class EvidenceOut(BaseModel):
     id: str
     task_id: str | None

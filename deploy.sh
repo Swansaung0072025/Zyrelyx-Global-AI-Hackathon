@@ -25,4 +25,9 @@ export PROOFGRID_DEMO_MODE="${PROOFGRID_DEMO_MODE:-1}"
 
 echo "Starting ProofGrid on http://$HOST:$PORT (database: $DATABASE_URL)"
 echo "Health check: http://$HOST:$PORT/health"
+if [ -n "${PROOFGRID_ACCESS_KEY:-}" ]; then
+  echo "Access gate: ON (HTTP Basic user 'proofgrid', or header X-ProofGrid-Key)"
+else
+  echo "Access gate: OFF (set PROOFGRID_ACCESS_KEY before public exposure)"
+fi
 exec "$PY" -m uvicorn proofgrid.api.app:app --host "$HOST" --port "$PORT"

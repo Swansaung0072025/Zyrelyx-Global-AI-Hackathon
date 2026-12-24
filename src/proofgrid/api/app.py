@@ -6,6 +6,8 @@ Frontend static files are served from /frontend.
 
 from __future__ import annotations
 
+import base64
+import hmac
 import io
 import re
 import uuid
@@ -13,9 +15,9 @@ import zipfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile, File
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
@@ -28,6 +30,7 @@ from proofgrid.api.schemas import (
     TaskOut,
     WorkflowCreate,
     WorkflowOut,
+    WorkflowSummaryOut,
     WorkspaceCreate,
     WorkspaceOut,
 )
@@ -42,10 +45,17 @@ from proofgrid.orchestration.engine import (
     WORKFLOW_PENDING,
     WORKFLOW_RUNNING,
     WorkflowEngine,
+    WorkflowLimitError,
 )
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 FRONTEND_DIR = BASE_DIR / "frontend"
+
+if config.app_env.lower() == "production" and not config.access_key:
+    raise RuntimeError(
+        "PROOFGRID_ACCESS_KEY must be set when APP_ENV=production. "
+        "The app will not start without the access gate in production."
+    )
 
 app = FastAPI(title="ProofGrid", version="0.1.0")
 
@@ -57,7 +67,49 @@ if config.cors_origins:
         allow_origins=list(config.cors_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization", "X-ProofGrid-Key"],
+    )
+
+
+# ---------------- shared-key access gate ----------------
+
+_PUBLIC_PATHS = frozenset({"/health"})
+BASIC_AUTH_USER = "proofgrid"
+
+
+def _key_matches(candidate: str) -> bool:
+    expected = config.access_key
+    if not expected or not candidate:
+        return False
+    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+
+
+def _is_authorized(request: Request) -> bool:
+    header_key = request.headers.get("x-proofgrid-key", "")
+    if header_key and _key_matches(header_key):
+        return True
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("basic "):
+        try:
+            decoded = base64.b64decode(auth[6:].strip(), validate=True).decode("utf-8")
+        except Exception:  # noqa: BLE001 - malformed credentials are a failed login
+            return False
+        user, sep, password = decoded.partition(":")
+        return bool(sep) and user == BASIC_AUTH_USER and _key_matches(password)
+    return False
+
+
+@app.middleware("http")
+async def access_gate(request: Request, call_next):
+    """Require the shared access key when one is configured."""
+    if not config.access_key or request.url.path in _PUBLIC_PATHS:
+        return await call_next(request)
+    if _is_authorized(request):
+        return await call_next(request)
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "access key required"},
+        headers={"WWW-Authenticate": f'Basic realm="ProofGrid", charset="UTF-8"'},
     )
 
 init_engine()
@@ -144,9 +196,34 @@ def create_workflow(payload: WorkflowCreate, db: Db) -> WorkflowOut:
     engine.session = db  # reuse request session
     try:
         workflow = engine.create_workflow(project)
+    except WorkflowLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except OrchestrationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return WorkflowOut(id=workflow.id, project_id=workflow.project_id, status=workflow.status, result=workflow.result)
+
+
+@app.get("/workflows", response_model=list[WorkflowSummaryOut])
+def list_workflows(db: Db, limit: int = 20):
+    limit = max(1, min(limit, 100))
+    rows = (
+        db.query(Workflow, Project)
+        .outerjoin(Project, Workflow.project_id == Project.id)
+        .order_by(Workflow.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        WorkflowSummaryOut(
+            id=workflow.id,
+            project_id=workflow.project_id,
+            project_name=project.name if project else "",
+            status=workflow.status,
+            decision=((workflow.result or {}).get("report") or {}).get("decision"),
+            created_at=workflow.created_at,
+        )
+        for workflow, project in rows
+    ]
 
 
 @app.post("/workflows/{workflow_id}/run", response_model=WorkflowOut)
@@ -158,6 +235,8 @@ def run_workflow(workflow_id: str, db: Db) -> WorkflowOut:
     engine.session = db
     try:
         result = engine.run_workflow(workflow_id)
+    except WorkflowLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     except OrchestrationError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     db.refresh(result)

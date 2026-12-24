@@ -1,5 +1,7 @@
+import glob
 import os
 import tempfile
+import uuid
 
 import pytest
 
@@ -20,9 +22,9 @@ AGENTS = [
 
 
 def setup_function(function):
-    db_path = os.path.join(tempfile.gettempdir(), f"proofgrid_test_{id(function)}.sqlite")
-    if os.path.exists(db_path):
-        os.remove(db_path)
+    db_path = os.path.join(tempfile.gettempdir(), f"proofgrid_test_{uuid.uuid4().hex}.sqlite")
+    for path in glob.glob(db_path + "*"):
+        os.remove(path)
     init_engine(f"sqlite:///{db_path}")
     Base.metadata.create_all(bind=get_engine())
 
