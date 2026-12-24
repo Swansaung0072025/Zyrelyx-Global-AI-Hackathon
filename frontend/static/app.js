@@ -266,6 +266,16 @@ async function showReport(id) {
   if (!dec || !dec.output) return;
   const report = dec.output.report || dec.output;
   el("reportJson").textContent = JSON.stringify(report, null, 2);
+  let dl = document.getElementById("reportDl");
+  if (!dl) {
+    dl = document.createElement("a");
+    dl.id = "reportDl";
+    dl.className = "small";
+    dl.textContent = "⬇ Download report (Markdown)";
+    el("reportArea").appendChild(dl);
+  }
+  dl.href = `/workflows/${id}/report`;
+  dl.target = "_blank";
   el("reportArea").classList.remove("hidden");
   el("approvalArea").classList.add("hidden");
 }

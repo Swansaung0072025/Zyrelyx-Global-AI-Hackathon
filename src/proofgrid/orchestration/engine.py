@@ -352,6 +352,7 @@ class WorkflowEngine:
             self._emit(workflow.id, "task.started", {"task_id": task_id, "agent": task.agent_name})
 
             agent = get_agent(task.agent_name)
+            attempt = 1
             if agent is None:
                 completion = self._fail_task(task, f"unknown agent: {task.agent_name}")
             else:
@@ -397,7 +398,22 @@ class WorkflowEngine:
                         deadline_or_timeout=config.task_timeout_seconds,
                         execution_budget={"max_tool_calls": agent.max_tool_calls},
                     )
-                    completion = agent.execute(handoff, call_tool)
+                    max_attempts = max(1, int(getattr(task, "max_retries", None) or config.max_retries or 1))
+                    attempt = 0
+                    completion = None
+                    while True:
+                        attempt += 1
+                        completion = agent.execute(handoff, call_tool)
+                        if completion.status != TASK_STATUS_FAILED or attempt >= max_attempts:
+                            break
+                        self._emit(
+                            workflow.id,
+                            "task.retry",
+                            {"task_id": task_id, "agent": task.agent_name, "attempt": attempt + 1, "reason": completion.failure},
+                        )
+                        import time as _time
+
+                        _time.sleep(min(0.2 * attempt, 1.0))
 
             if completion.status == TASK_STATUS_AWAITING_APPROVAL:
                 task.status = TASK_STATUS_AWAITING_APPROVAL
@@ -433,7 +449,7 @@ class WorkflowEngine:
                         task.status = TASK_STATUS_AWAITING_APPROVAL
                         task.output = completion.output
                         task.finished_at = _iso()
-                        task.retry_count += 1
+                        task.retry_count = attempt
                         workflow.status = WORKFLOW_BLOCKED
                         self.session.add(task)
                         self.session.commit()
@@ -490,7 +506,7 @@ class WorkflowEngine:
                                                   {"action": "release_publish"})
                             break
             task.finished_at = _iso()
-            task.retry_count += 1
+            task.retry_count = attempt
             self.session.add(task)
             outputs[task_id] = completion.output or {}
             logical_outputs[logical] = completion.output or {}

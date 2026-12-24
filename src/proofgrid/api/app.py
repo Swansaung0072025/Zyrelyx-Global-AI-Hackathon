@@ -20,7 +20,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
@@ -56,6 +56,19 @@ if config.app_env.lower() == "production" and not config.access_key:
     )
 
 app = FastAPI(title="ProofGrid", version="0.1.0")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Add baseline security headers to every response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if config.app_env.lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 # Same-origin by default. Extra origins must be listed explicitly.
@@ -336,6 +349,34 @@ def list_evidence(workflow_id: str, db: Db) -> list[EvidenceOut]:
         raise HTTPException(status_code=404, detail="workflow not found")
     rows = db.query(Evidence).filter_by(workflow_id=workflow_id).all()
     return [EvidenceOut(id=e.id, task_id=e.task_id, kind=e.kind, ref_path=e.ref_path, content_hash=e.content_hash) for e in rows]
+
+
+@app.get("/workflows/{workflow_id}/report")
+def get_report(workflow_id: str, db: Db):
+    workflow = db.get(Workflow, workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    tasks = db.query(Task).filter_by(workflow_id=workflow_id).all()
+    lines = ["# ProofGrid release report", "", f"Workflow: {workflow.id}", f"Status: {workflow.status}", ""]
+    report = (workflow.result or {}).get("report") or {}
+    if report:
+        lines.append(f"Decision: {report.get('decision')}")
+        lines.append(f"Confidence: {report.get('confidence')}")
+        lines.append("")
+        for c in report.get("conditions", []):
+            lines.append(f"- {c}")
+        lines.append("")
+    lines.append("## Tasks")
+    for t in tasks:
+        lines.append(f"- {t.agent_name}: {t.status} (attempts {t.retry_count})")
+        if t.error:
+            lines.append(f"  error: {t.error}")
+    lines.append("")
+    lines.append("## Evidence")
+    evs = db.query(Evidence).filter_by(workflow_id=workflow_id).all()
+    for e in evs:
+        lines.append(f"- {e.kind}: {e.content_hash}")
+    return PlainTextResponse("\n".join(lines), media_type="text/markdown")
 
 
 @app.get("/workflows/{workflow_id}/events")

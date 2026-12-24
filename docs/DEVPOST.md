@@ -72,7 +72,7 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 
 ## Links
 
-- **Live URL:** https://vegetables-examinations-mit-browser.trycloudflare.com — checked on 2026-12-24. This is a Cloudflare quick tunnel to the app running on the build VM with production settings (access gate on, `PROOFGRID_DEMO_MODE=0`). It works while that VM process runs; it is not durable hosting. For a durable URL, deploy `render.yaml` on a Render account with a paid disk plan (see `docs/DEPLOYMENT.md`). The old Netlify URL returned 404 and is not used.
+- **Live URL:** https://nightlife-logged-minute-asia.trycloudflare.com — checked on 2026-12-24. This is a Cloudflare quick tunnel to the app running on the build VM with production settings (access gate on, `PROOFGRID_DEMO_MODE=0`). It works while that VM process runs; it is not durable hosting. For a durable URL, deploy `render.yaml` on a Render account with a paid disk plan (see `docs/DEPLOYMENT.md`). The old Netlify URL returned 404 and is not used.
 - **Access key:** `ACCESS_KEY` — one shared key; the app asks for HTTP Basic auth (user `proofgrid`, password = the key). The key is not in this repository. Send it through Devpost or a private channel. LOCAL KEY FILE (not committed): `.local-deploy/access-key.txt` on the build VM.
 - **Repository:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
 - **Video:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon/blob/main/proofgrid-walkthrough-final.mp4 — 2:10, 1920x1080, H.264, recorded from the running app on 2026-12-24 with on-screen captions. The file is in the repository; uploading it to YouTube still needs the participant's account. The old `proofgrid-walkthrough.mp4` showed a different product and was removed.
