@@ -41,7 +41,10 @@
   .stat .n { font-size: 20px; font-weight: 700; color: var(--accent); }
   .stat .l { font-size: 12px; color: var(--muted-foreground); }
   textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
-  #shell { grid-column: 1 / -1; }
+  #shell, .wide { grid-column: 1 / -1; }
+  .hist-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px; }
+  .hist-row .grow { flex: 1; min-width: 160px; }
+  .muted { color: var(--muted-foreground); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -87,6 +90,14 @@
     <div id="status"></div>
   </section>
 
+  <section class="wide">
+    <h2>Try it now</h2>
+    <p class="muted" style="margin: 0 0 10px;">Run a bundled fixture with one click. No typing needed. Each run creates a new workspace if none exists.</p>
+    <button class="primary" id="demoClean">Run clean demo → release_ready</button>
+    <button id="demoDefective" style="margin-left: 8px;">Run defective demo → blocked</button>
+    <div id="demoStatus" class="muted" style="min-height: 18px; margin-top: 8px;"></div>
+  </section>
+
   <section>
     <h2>Workflow execution</h2>
     <div id="workflowView" class="hidden">
@@ -117,7 +128,12 @@
     <h2>Execution log (events)</h2>
     <div id="eventLog" class="mono" style="white-space: pre-wrap; font-size: 12px;"></div>
   </section>
+
+  <section class="wide">
+    <h2>Workflow history</h2>
+    <div id="historyList" class="muted">Loading workflows…</div>
+  </section>
 </main>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>
