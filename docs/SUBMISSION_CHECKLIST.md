@@ -7,9 +7,10 @@ State as of 2026-12-24. Only boxes backed by a real check are ticked.
 - [x] Working app: FastAPI + SQLite + vanilla JS, schema created on first start
 - [x] Full workflow verified over HTTP on the build VM: clean → `release_ready`, defective → `blocked`
 - [x] Full workflow verified in a real browser (2026-12-24): one-click clean demo → `release_ready`, one-click defective demo → `blocked`, 7 tasks each, history list shows both and View opens a past run, 17 events
-- [x] 36 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
+- [x] 40 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
 - [x] Shared-key access gate: `PROOFGRID_ACCESS_KEY` (HTTP Basic user `proofgrid` or `X-ProofGrid-Key`), 401 without a key, `/health` open, `APP_ENV=production` refuses to start without a key; verified by tests and over HTTP
 - [x] `PROOFGRID_MAX_WORKFLOWS` enforced (active = pending, running, blocked); HTTP 429 over the cap; verified by tests
+- [x] Per-IP rate limit: `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default 120/min, `/health` exempt, runs before the key check, HTTP 429 with `Retry-After`); verified by tests
 - [x] Workflow history: `GET /workflows` plus UI history list and View button
 - [x] Security fixes: upload filename handling, allowed source roots, safe zip extraction, CORS same-origin default
 - [x] Docs corrected to match the code: README, ARCHITECTURE, SECURITY, TESTING, KNOWN_LIMITATIONS, JUDGE_REVIEW, DEVPOST, VIDEO_PLAN, JUDGE_CHEAT_SHEET, benchmarks

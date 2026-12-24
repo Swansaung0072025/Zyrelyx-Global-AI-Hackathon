@@ -16,8 +16,16 @@
 Limits of the gate:
 
 - One shared key for all callers. No user accounts, sessions, roles, or per-workspace ownership checks.
-- No per-IP rate limit. Abuse is bounded only by the active workflow cap and the file size limit.
+- The rate limit is per IP and in memory. It does not identify users, and clients behind one network address share one bucket.
 - Rotating the key means changing the environment variable and restarting.
+
+## Per-IP rate limit
+
+- `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default `120`; `0` turns the limit off) caps each client IP to 120 requests in a sliding 60-second window. Every route except `GET /health` counts, so health checks always work.
+- The check runs before the access-key check. Requests with a missing or wrong key use a slot, so key guessing is limited too.
+- Over the limit the API returns HTTP `429` with `detail: "rate limit exceeded; try again later"` and a `Retry-After` header in seconds. A blocked request does not use a slot and does not extend the wait.
+- The client IP is `request.client.host`. When `PROOFGRID_TRUST_PROXY_HEADERS=1` (set in `render.yaml`), the last `X-Forwarded-For` entry is used instead. Turn this flag on only behind a proxy that adds the real client IP. With the flag off, a forwarded header cannot bypass the limit.
+- Counters live in process memory. They reset on restart and are not shared between processes. Use one instance only.
 
 ## Active workflow limit
 
@@ -42,7 +50,7 @@ Limits of the gate:
 | Runaway retries / loops | Bounded retries (`PROOFGRID_MAX_RETRIES`), per-task timeout (`PROOFGRID_TASK_TIMEOUT_SECONDS`), sync single-process execution, active workflow cap | Partially implemented (see limitations) |
 | Malicious Python code in a submitted project | User code is never imported into the app process. Compile uses `py_compile`; tests run as a subprocess with a timeout. **No container/VM/network isolation** | Partial: process isolation only |
 | Unauthorized access / IDOR / multi-tenant isolation | Shared key only. There are no per-user accounts and no per-route ownership checks. All workspaces, projects and workflows are visible to any caller who has the key | Partial (disclosed) |
-| Rate limiting / abuse | **No per-IP or per-user rate limit** | Not implemented (disclosed) |
+| Rate limiting / abuse | Per-IP limit `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default 120 per minute, sliding window, before the key check; `/health` exempt); HTTP 429 with `Retry-After` | Implemented, tested |
 | Dependency vulnerability scanning | No vulnerability scanner; the dependency audit only checks imports vs installed packages | Not implemented (disclosed) |
 
 ## Before public exposure
@@ -52,6 +60,7 @@ Limits of the gate:
 3. Use a persistent disk for `PROOFGRID_DATA_DIR` (SQLite file, uploads, evidence, runs) and one instance/worker process. The engine is single-process and synchronous. `render.yaml` sets this up with `/var/data`.
 4. Give the key only to judges and keep the repository free of it. Share the URL and key through the Devpost page or a private channel.
 5. Run `PROOFGRID_ACCESS_KEY=<key> .venv/bin/python smoke_test.py` locally (it sends the header), then run `PUBLIC_URL=https://<host> PROOFGRID_ACCESS_KEY=<key> .venv/bin/python public_smoke_test.py` against the public URL. See `docs/DEPLOYMENT.md` for the full public smoke-test steps.
+6. Keep the default per-IP rate limit (`PROOFGRID_RATE_LIMIT_PER_MINUTE=120`) and set `PROOFGRID_TRUST_PROXY_HEADERS=1` only behind a proxy that adds the real client IP, as `render.yaml` does.
 
 The Freebuff preview is private to the signed-in owner and is not a public deployment.
 

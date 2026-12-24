@@ -1,6 +1,6 @@
 # ProofGrid — Architecture
 
-**Status:** implemented and verified on 2026-12-24 (36 tests, 10 evaluation scenarios, smoke test, real browser run)  
+**Status:** implemented and verified on 2026-12-24 (40 tests, 10 evaluation scenarios, smoke test, real browser run)  
 **Stack:** Python 3.12 verified (declared `>=3.10`), FastAPI, SQLAlchemy/SQLite (Alembic), Pydantic, uvicorn; vanilla HTML/JS frontend; pip/venv.
 
 ## Product objective
@@ -37,7 +37,7 @@ Endpoints:
 - `POST /uploads` — archive intake (zip only, safe filename, stored under a generated name)
 - `GET /` and `/static/*` — frontend
 
-Access is protected by a **shared-key gate** (`PROOFGRID_ACCESS_KEY`): HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`; missing or wrong credentials get 401 with `WWW-Authenticate`. With `APP_ENV=production` and no key the app refuses to start. There are no user accounts and ownership is modelled in the schema but not enforced per user. See `SECURITY.md`. Intake is restricted to `PROOFGRID_ALLOWED_SOURCE_ROOTS` defaulting to `evaluation/fixtures` and `data/uploads`. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; `POST /workflows` over the cap returns 429.
+Access is protected by a **shared-key gate** (`PROOFGRID_ACCESS_KEY`): HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`; missing or wrong credentials get 401 with `WWW-Authenticate`. With `APP_ENV=production` and no key the app refuses to start. There are no user accounts and ownership is modelled in the schema but not enforced per user. See `SECURITY.md`. Intake is restricted to `PROOFGRID_ALLOWED_SOURCE_ROOTS` defaulting to `evaluation/fixtures` and `data/uploads`. A per-IP rate limit (`PROOFGRID_RATE_LIMIT_PER_MINUTE`, default 120 requests per 60 seconds; `/health` exempt) runs before the gate and returns HTTP 429 with `Retry-After`. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; `POST /workflows` over the cap returns 429.
 
 ### Layer C — Orchestration engine (`src/proofgrid/orchestration/engine.py`)
 

@@ -8,9 +8,10 @@ Built for the Zyrelyx Global AI Hackathon 2026 (build window Dec 1–31, 2026; d
 
 ## Status
 
-- **Working vertical slice**, verified in this build environment: 36 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and the UI flow (one-click clean and defective demos, workflow history, evidence, events) was run in a real browser.
+- **Working vertical slice**, verified in this build environment: 40 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and the UI flow (one-click clean and defective demos, workflow history, evidence, events) was run in a real browser.
 - **Shared-key access gate.** Set `PROOFGRID_ACCESS_KEY` to require HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`. With `APP_ENV=production`, the app refuses to start without a key. There are still no per-user accounts (see Security).
 - **Active workflow limit.** `PROOFGRID_MAX_WORKFLOWS` (default 5) caps active workflows (pending, running, blocked). Extra creates return HTTP 429.
+- **Per-IP rate limit.** `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default 120) caps each client IP to 120 requests per 60 seconds on every route except `/health`. Extra requests return HTTP 429 with `Retry-After`. It runs before the key check, so wrong-key guesses count. Counters are in memory, so one instance only.
 - **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step). A ready-to-use Render Blueprint (`render.yaml`) and a public URL smoke test (`public_smoke_test.py`) are in the repository; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Quick Start
@@ -118,7 +119,7 @@ Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 
 ## Security Note
 
-This is a single-user demo build with a **shared-key access gate**, not user accounts. When `PROOFGRID_ACCESS_KEY` is set, every route except `/health` requires HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header; wrong or missing keys get 401. `APP_ENV=production` without a key stops the app at startup. Anyone with the shared key can use the whole API, and there is no rate limit. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`. It binds to localhost by default. Input is restricted (allowed source roots, zip-only uploads with generated file names, archive traversal/bomb checks, no shell strings). See [docs/SECURITY.md](docs/SECURITY.md).
+This is a single-user demo build with a **shared-key access gate**, not user accounts. When `PROOFGRID_ACCESS_KEY` is set, every route except `/health` requires HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header; wrong or missing keys get 401. `APP_ENV=production` without a key stops the app at startup. Anyone with the shared key can use the whole API. A per-IP rate limit (`PROOFGRID_RATE_LIMIT_PER_MINUTE`, default 120 per minute) limits abuse. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`. It binds to localhost by default. Input is restricted (allowed source roots, zip-only uploads with generated file names, archive traversal/bomb checks, no shell strings). See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Third-Party Disclosures
 

@@ -53,6 +53,13 @@
 - Added `docs/DEPLOYMENT.md` with Blueprint steps, exact public smoke-test commands, curl checks and a restart check for disk persistence
 - Verified locally against a production-settings server; not deployed to Render (no account in VM)
 
+## Dec 24 — Rate limit session
+
+- Added a per-IP sliding-window rate limit in the app middleware (`PROOFGRID_RATE_LIMIT_PER_MINUTE`, default 120 per 60 s; `0` = off; `/health` exempt; runs before the access-key check) with HTTP 429 and `Retry-After`
+- Added `PROOFGRID_TRUST_PROXY_HEADERS` (off by default; `render.yaml` sets `1` and uses the last `X-Forwarded-For` entry); `render.yaml` sets the limit to 120
+- Added 4 rate-limit tests (429 and `Retry-After`, per-IP isolation, runs before the gate, `0` disables, forwarded header trusted only when enabled); 40 tests pass
+- Docs updated: README, SECURITY, KNOWN_LIMITATIONS, TESTING, DEPLOYMENT, ARCHITECTURE, DEVPOST, JUDGE_CHEAT_SHEET, JUDGE_REVIEW, SUBMISSION_CHECKLIST, TASKS, .env.example
+
 ## Remaining (per playbook schedule)
 
 - Dec 22–27: security hardening, frontend polish, adversarial suite, evaluation fixtures (results.jsonl)

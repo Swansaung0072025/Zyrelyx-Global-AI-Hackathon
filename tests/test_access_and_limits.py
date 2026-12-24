@@ -153,6 +153,63 @@ def test_workflow_limit_returns_429_over_http(monkeypatch):
     assert third.status_code == 200
 
 
+def test_rate_limit_blocks_after_limit_and_returns_retry_after(monkeypatch):
+    monkeypatch.setattr(app_mod, "config", replace(app_mod.config, rate_limit_per_minute=3))
+    client = TestClient(app, client=("203.0.113.10", 50000))
+    for _ in range(3):
+        assert client.get("/agents").status_code == 200
+    blocked = client.get("/agents")
+    assert blocked.status_code == 429
+    assert "rate limit" in blocked.json()["detail"]
+    assert int(blocked.headers["retry-after"]) >= 1
+    # A blocked request does not use a slot, so the limit stays at 3 per minute.
+    assert client.get("/agents").status_code == 429
+    # /health stays open and does not count toward the limit.
+    for _ in range(5):
+        assert client.get("/health").status_code == 200
+
+
+def test_rate_limit_is_per_ip_and_runs_before_gate(monkeypatch):
+    monkeypatch.setattr(
+        app_mod,
+        "config",
+        replace(app_mod.config, access_key="test-access-key", rate_limit_per_minute=2),
+    )
+    client_a = TestClient(app, client=("203.0.113.20", 50000))
+    client_b = TestClient(app, client=("203.0.113.21", 50000))
+    # Requests without a key still use a slot (key guessing is limited too).
+    assert client_a.get("/agents").status_code == 401
+    assert client_a.get("/agents").status_code == 401
+    assert client_a.get("/agents").status_code == 429
+    # Another IP is not affected and a correct key works within its own limit.
+    assert client_b.get("/agents", headers={"X-ProofGrid-Key": "test-access-key"}).status_code == 200
+
+
+def test_rate_limit_zero_disables_limit(monkeypatch):
+    monkeypatch.setattr(app_mod, "config", replace(app_mod.config, rate_limit_per_minute=0))
+    client = TestClient(app, client=("203.0.113.30", 50000))
+    for _ in range(10):
+        assert client.get("/agents").status_code == 200
+
+
+def test_rate_limit_uses_forwarded_header_only_when_trusted(monkeypatch):
+    # Default: X-Forwarded-For is ignored, so it cannot bypass the limit.
+    monkeypatch.setattr(
+        app_mod, "config", replace(app_mod.config, rate_limit_per_minute=1, trust_proxy_headers=False)
+    )
+    client = TestClient(app, client=("203.0.113.40", 50000))
+    assert client.get("/agents", headers={"X-Forwarded-For": "198.51.100.1"}).status_code == 200
+    assert client.get("/agents", headers={"X-Forwarded-For": "198.51.100.2"}).status_code == 429
+    # When trusted (behind a proxy such as Render), the last entry is the client IP.
+    app_mod.reset_rate_limits()
+    monkeypatch.setattr(
+        app_mod, "config", replace(app_mod.config, rate_limit_per_minute=1, trust_proxy_headers=True)
+    )
+    assert client.get("/agents", headers={"X-Forwarded-For": "198.51.100.1"}).status_code == 200
+    assert client.get("/agents", headers={"X-Forwarded-For": "198.51.100.1"}).status_code == 429
+    assert client.get("/agents", headers={"X-Forwarded-For": "198.51.100.2"}).status_code == 200
+
+
 def test_workflow_history_lists_runs_with_decision(monkeypatch):
     # Start from a clean database so only this test's workflows are listed.
     db_path = f"/tmp/hist_{uuid.uuid4().hex}.sqlite"

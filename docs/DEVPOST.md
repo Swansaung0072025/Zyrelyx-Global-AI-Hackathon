@@ -27,7 +27,7 @@ ProofGrid is a proof-carrying agent execution platform for release-readiness che
 6. `release_decision` builds the report only from verifier verdicts.
 7. Release publish passes through an approval gate. Approve resumes the workflow without re-running decided tasks. Reject fails the workflow.
 8. The UI shows real database state: task statuses, the report, evidence downloads, and the event timeline. Two one-click demo buttons run the bundled clean and defective fixtures, and a workflow history list shows past runs with status and decision and can reopen any of them.
-9. Access is protected by one shared key (`PROOFGRID_ACCESS_KEY`): every route except `/health` needs HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header. In production the app refuses to start without a key. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; extra creates return HTTP 429.
+9. Access is protected by one shared key (`PROOFGRID_ACCESS_KEY`): every route except `/health` needs HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header. In production the app refuses to start without a key. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; extra creates return HTTP 429. Each client IP is limited to `PROOFGRID_RATE_LIMIT_PER_MINUTE` requests per minute (default 120; `/health` exempt); extra requests return HTTP 429 with `Retry-After`.
 
 ## Technical architecture
 
@@ -62,7 +62,7 @@ Pre-merge checks with an audit trail, CI gatekeeping, auditable AI-assisted codi
 
 ## Future work
 
-Per-user accounts and multi-tenant ownership, per-IP rate limiting, stable public hosting, GitHub app and CI integration, container-isolated test execution, model-assisted remediation drafted from verified findings, usage tracking.
+Per-user accounts and multi-tenant ownership, stable public hosting, GitHub app and CI integration, container-isolated test execution, model-assisted remediation drafted from verified findings, usage tracking.
 
 ## Technology stack
 
@@ -79,7 +79,7 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 
 ## Verified results (2026-12-24)
 
-- 36/36 pytest tests passed (includes access gate, active workflow limit, workflow history)
+- 40/40 pytest tests passed (includes access gate, active workflow limit, per-IP rate limit, workflow history)
 - 10/10 evaluation scenarios passed (`evaluation/results.jsonl`)
 - Smoke test: all checks passed
 - HTTP check with gate on: `/health` 200 open; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
@@ -87,4 +87,4 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 
 ## Known limitations (state these honestly)
 
-Shared key only (no per-user accounts), no per-IP rate limit, process-only sandbox for submitted code, no public deployment yet, no model provider wired in, video not re-recorded or uploaded.
+Shared key only (no per-user accounts), the per-IP rate limit is in memory and not per user, process-only sandbox for submitted code, no public deployment yet, no model provider wired in, video not re-recorded or uploaded.

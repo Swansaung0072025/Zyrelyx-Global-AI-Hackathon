@@ -10,8 +10,11 @@ import base64
 import hmac
 import io
 import re
+import threading
+import time
 import uuid
 import zipfile
+from collections import deque
 from pathlib import Path
 from typing import Annotated
 
@@ -111,6 +114,67 @@ async def access_gate(request: Request, call_next):
         content={"detail": "access key required"},
         headers={"WWW-Authenticate": f'Basic realm="ProofGrid", charset="UTF-8"'},
     )
+
+# ---------------- per-IP rate limit ----------------
+
+_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_RATE_LIMIT_MAX_TRACKED_IPS = 1024
+_rate_hits: dict[str, deque[float]] = {}
+_rate_lock = threading.Lock()
+
+
+def reset_rate_limits() -> None:
+    """Clear all rate-limit counters (used by tests)."""
+    with _rate_lock:
+        _rate_hits.clear()
+
+
+def _client_ip(request: Request) -> str:
+    if config.trust_proxy_headers:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_limit_retry_after(ip: str) -> float | None:
+    """Record one request for the IP. Return wait seconds if over the limit."""
+    limit = config.rate_limit_per_minute
+    if limit <= 0:
+        return None
+    now = time.monotonic()
+    cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+    with _rate_lock:
+        hits = _rate_hits.setdefault(ip, deque())
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= limit:
+            # Over the limit: do not record this request, so blocked calls do
+            # not extend the wait.
+            return max(0.0, _RATE_LIMIT_WINDOW_SECONDS - (now - hits[0]))
+        hits.append(now)
+        if len(_rate_hits) > _RATE_LIMIT_MAX_TRACKED_IPS:
+            for key in [k for k, v in _rate_hits.items() if not v or v[-1] <= cutoff]:
+                if key != ip:
+                    del _rate_hits[key]
+    return None
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    """Limit each client IP to PROOFGRID_RATE_LIMIT_PER_MINUTE requests per minute."""
+    if request.url.path in _PUBLIC_PATHS:
+        return await call_next(request)
+    retry_after = _rate_limit_retry_after(_client_ip(request))
+    if retry_after is not None:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "rate limit exceeded; try again later"},
+            headers={"Retry-After": str(max(1, int(retry_after) + 1))},
+        )
+    return await call_next(request)
+
 
 init_engine()
 create_all()  # idempotent; makes a fresh checkout runnable without a manual init step

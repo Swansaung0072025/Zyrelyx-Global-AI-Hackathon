@@ -4,9 +4,9 @@
 
 ## Reviewer A — Technical Architect
 
-**Strengths (verified):** Typed DAG engine with dependency ordering, cycle detection, per-task DB checkpoints, bounded retries, timeouts, cancellation, approval gate with resume-without-re-running decided tasks. Seven agents with distinct tools and outputs. Real SQLite persistence, append-only JSONL event log plus `events` table and `GET /workflows/{id}/events`. Evidence files with SHA-256 hashes. Atomic restricted intake (allowed roots, safe zip extraction, generated upload names). Shared-key access gate on every route except `/health`, required in production. Active workflow limit enforced with HTTP 429. Workflow history API and UI.
+**Strengths (verified):** Typed DAG engine with dependency ordering, cycle detection, per-task DB checkpoints, bounded retries, timeouts, cancellation, approval gate with resume-without-re-running decided tasks. Seven agents with distinct tools and outputs. Real SQLite persistence, append-only JSONL event log plus `events` table and `GET /workflows/{id}/events`. Evidence files with SHA-256 hashes. Atomic restricted intake (allowed roots, safe zip extraction, generated upload names). Shared-key access gate on every route except `/health`, required in production. Per-IP rate limit before the gate with HTTP 429 and `Retry-After`. Active workflow limit enforced with HTTP 429. Workflow history API and UI.
 
-**Weaknesses:** single-process, synchronous run; one shared key rather than accounts, no per-user ownership checks; no per-IP rate limit; no per-tool-call token/cost tracking; no model provider wired in; crash recovery only verified via the approval gate. `retry_count` is used as a step counter, not a retry counter. Architecture estimate: **7.5/10**.
+**Weaknesses:** single-process, synchronous run; one shared key rather than accounts, no per-user ownership checks; the per-IP rate limit is in memory and per process; no per-tool-call token/cost tracking; no model provider wired in; crash recovery only verified via the approval gate. `retry_count` is used as a step counter, not a retry counter. Architecture estimate: **7.5/10**.
 
 ## Reviewer B — AI Systems Researcher
 
@@ -18,7 +18,7 @@
 
 **Strengths:** Clear user (team checking release readiness), real checks (compile, pytest, dependency audit, secret scan), readable report, approval gate, no fabricated data. A judge can reach a real result in one click, and the history list shows the persistent record. The access gate and workflow cap make public hosting defensible.
 
-**Weaknesses:** No per-user accounts or multi-tenancy, no GitHub/CI integration, no container sandbox, no public URL yet, no per-IP rate limit, no commercial validation. Utility estimate: **6/10**.
+**Weaknesses:** No per-user accounts or multi-tenancy, no GitHub/CI integration, no container sandbox, no public URL yet, no commercial validation. Utility estimate: **6/10**.
 
 ## Reviewer D — Skeptical Software Engineer
 
@@ -36,9 +36,10 @@
 - No workflow history in UI → `GET /workflows` plus history list and View.
 - Demo required typing paths → one-click clean and defective demo buttons.
 - CI `lint` job failed because ruff was installed without a venv → now uses `uvx`.
+- No per-IP rate limit → in-memory per-IP limit before the access gate (`PROOFGRID_RATE_LIMIT_PER_MINUTE`, default 120/min, `/health` exempt, HTTP 429 with `Retry-After`); 4 new tests.
 - Test DB isolation depended on `id(function)` and left WAL files → unique DB per test via autouse fixture, stale WAL/SHM removed.
 
-**Remaining risks:** one shared key (no accounts), process-only sandbox, no per-IP rate limiting, no duplicate-run guard beyond the active workflow cap. Reliability estimate: **7/10**.
+**Remaining risks:** one shared key (no accounts), process-only sandbox, rate-limit counters are in memory (one process only), no duplicate-run guard beyond the active workflow cap. Reliability estimate: **7/10**.
 
 ## Reviewer E — Demo and Documentation Evaluator
 

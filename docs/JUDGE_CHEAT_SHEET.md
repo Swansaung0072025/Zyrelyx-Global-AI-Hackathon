@@ -39,13 +39,14 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 
 - Shared-key access gate: set `PROOFGRID_ACCESS_KEY`; every route except `/health` needs HTTP Basic auth (user `proofgrid`, password = key) or `X-ProofGrid-Key`. Missing or wrong key → 401. `APP_ENV=production` without a key → app refuses to start.
 - Active workflow cap: `PROOFGRID_MAX_WORKFLOWS` (default 5) counts pending, running, and blocked workflows; extra creates → HTTP 429.
-- There is still one shared key, not user accounts, and no per-IP rate limit.
+- Per-IP rate limit: `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default 120 requests per 60 seconds; `/health` exempt) returns HTTP 429 with `Retry-After`. It runs before the key check, so wrong-key guesses count.
+- There is still one shared key, not user accounts. The rate limit is per IP and in memory, not per user.
 
 ## Verified results (2026-12-24, Python 3.12.3, Linux VM)
 
 | Check | Result |
 |---|---|
-| `pytest tests` | 36 passed |
+| `pytest tests` | 40 passed |
 | `evaluation/run_eval.py` | 10/10 scenarios passed |
 | `smoke_test.py` | all checks passed |
 | Browser run | one-click clean → `release_ready` (7 tasks, 17 events); one-click defective → `blocked`; history and View work |
@@ -53,7 +54,7 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 
 ## Honest limitations
 
-- One shared key, not accounts; no per-user ownership checks or rate limit.
+- One shared key, not accounts; no per-user ownership checks. The per-IP rate limit is in memory and not per user.
 - No container sandbox; submitted code runs pytest as a subprocess on the host VM.
 - No LLM wired in; checks are deterministic.
 - No public URL yet; video file exists but was not re-recorded or uploaded.

@@ -38,6 +38,14 @@ class Config:
     max_workflows: int = int(_env("PROOFGRID_MAX_WORKFLOWS", "5"))
     max_file_bytes: int = int(_env("PROOFGRID_MAX_FILE_BYTES", "10485760"))
 
+    # Per-IP request limit: maximum requests per 60-second window. 0 = off.
+    # Applied to every route except /health, before the access-key check.
+    rate_limit_per_minute: int = int(_env("PROOFGRID_RATE_LIMIT_PER_MINUTE", "120"))
+    # Trust the last X-Forwarded-For entry as the client IP. Turn on only when
+    # a proxy that overwrites or appends the real client IP sits in front
+    # (for example Render). Off by default.
+    trust_proxy_headers: bool = _flag("PROOFGRID_TRUST_PROXY_HEADERS", False)
+
     # Shared access key. Empty = gate off (local development only). When set,
     # every route except /health needs HTTP Basic auth (user "proofgrid",
     # password = key) or the X-ProofGrid-Key header. Required in production.

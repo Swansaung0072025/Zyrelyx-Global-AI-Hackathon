@@ -13,6 +13,17 @@ from proofgrid.orchestration.engine import WorkflowEngine
 
 
 @pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Clear in-memory rate-limit counters between tests when the app is loaded."""
+    app_module = sys.modules.get("proofgrid.api.app")
+    if app_module is not None:
+        app_module.reset_rate_limits()
+    yield
+    if app_module is not None:
+        app_module.reset_rate_limits()
+
+
+@pytest.fixture(autouse=True)
 def fresh_db():
     """Give every test its own temporary SQLite database."""
     db_path = os.path.join(tempfile.gettempdir(), f"proofgrid_test_{uuid.uuid4().hex}.sqlite")

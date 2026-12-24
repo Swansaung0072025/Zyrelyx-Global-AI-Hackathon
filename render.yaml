@@ -33,6 +33,12 @@ services:
         value: evaluation/fixtures,/var/data/uploads
       - key: PROOFGRID_MAX_WORKFLOWS
         value: "5"
+      # 120 requests per minute per client IP; /health is exempt.
+      - key: PROOFGRID_RATE_LIMIT_PER_MINUTE
+        value: "120"
+      # Render's proxy adds the real client IP as the last X-Forwarded-For entry.
+      - key: PROOFGRID_TRUST_PROXY_HEADERS
+        value: "1"
       - key: PROOFGRID_ACCESS_KEY
         generateValue: true
     disk:

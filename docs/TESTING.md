@@ -26,14 +26,14 @@ If `PROOFGRID_ACCESS_KEY` is set in the environment, `smoke_test.py` sends it as
 | `tests/test_api.py` | 3 | `/health`, `/agents` (7), `/tools` (8) |
 | `tests/test_resume_cancel.py` | 4 | cancellation, auto-approve release run, status transitions |
 | `tests/test_security_and_events.py` | 8 | upload name handling, non-zip rejection, outside-root rejection, traversal archive at intake, real event log API, approval gate block → approve (no re-run), reject → failed |
-| `tests/test_access_and_limits.py` | 9 | gate off when no key; 401 without key; wrong key / wrong user / malformed header rejected; header and Basic auth accepted; mutating route blocked without key; production guard (subprocess); active workflow limit in engine; HTTP 429 on limit; `GET /workflows` history with decision |
+| `tests/test_access_and_limits.py` | 13 | gate off when no key; 401 without key; wrong key / wrong user / malformed header rejected; header and Basic auth accepted; mutating route blocked without key; production guard (subprocess); active workflow limit in engine; HTTP 429 on limit; `GET /workflows` history with decision; per-IP rate limit (429 with `Retry-After`, per-IP isolation, runs before the key check, `/health` exempt, `0` disables it, `X-Forwarded-For` trusted only when the flag is on) |
 
 Each test gets its own temporary SQLite database with a unique name (`tests/conftest.py`, autouse fixture). Stale WAL/SHM files are removed too, because a leftover WAL file could replay old rows into a new test database.
 
 ## Last verified result (2026-12-24, Linux, 2 vCPU, 4 GB RAM, Python 3.12.3)
 
 ```
-36 passed
+40 passed
 ```
 
 `evaluation/run_eval.py`: 10/10 scenarios passed (timings refreshed; see `evaluation/results.jsonl`).
@@ -77,4 +77,4 @@ HTTP check with gate on (2026-12-24):
 
 ## Not covered
 
-Model-provider outage and rate limits (no model is called), concurrent duplicate workflow runs (execution is synchronous), per-IP rate limiting (not implemented), mid-run crash recovery outside the approval gate. See `KNOWN_LIMITATIONS.md`.
+Model-provider outage and rate limits (no model is called), concurrent duplicate workflow runs (execution is synchronous), multi-process rate-limit sharing (one process only), mid-run crash recovery outside the approval gate. See `KNOWN_LIMITATIONS.md`.
