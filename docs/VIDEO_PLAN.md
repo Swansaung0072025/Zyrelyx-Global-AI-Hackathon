@@ -1,63 +1,74 @@
 # ProofGrid — Walkthrough Video Plan
 
-**Target:** 3–5 minutes, single take, terminal-based demonstration of the ACTUAL running product (FastAPI server on 127.0.0.1:8137; public tunnel https://pontiac-cool-normally-equivalent.trycloudflare.com).  
-**Audio:** none assumed; narration delivered via on-screen script text (see script below).  
-**Recorder:** ffmpeg gdigrab (`/c/Users/NYAN SWAN SAUNG/AppData/Local/hermes/tools/ffmpeg-9.0.1-win32-x64/bin/ffmpeg`).
+**Status (2026-12-24):** the old `proofgrid-walkthrough.mp4` file in the repository was recorded before the UI fixes and has not been re-recorded or watched in this session. Do not upload it until it is checked against the current UI. This plan describes the current build and the current run steps.
+
+**Target:** 3–5 minutes, one take, showing the real running product.
+
+**No public URL is available yet.** Record against a local server; after a public URL exists, replace the address in the script and record one terminal block against it. There is no valid tunnel URL. The old `trycloudflare.com` link is dead.
+
+## Start the server
+
+From the repository root:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e .
+export PROOFGRID_DEMO_MODE=1
+# Optional gate for the recording (browser asks for user "proofgrid" + this key):
+export PROOFGRID_ACCESS_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+./deploy.sh 8137 127.0.0.1
+```
+
+Windows: use `.venv\Scripts\python.exe` and set `$env:PROOFGRID_ACCESS_KEY="..."` in PowerShell.
+
+Open `http://127.0.0.1:8137`. With a key set, the browser asks for HTTP Basic auth: username `proofgrid`, password = the key. For terminal commands use `-u "proofgrid:$PROOFGRID_ACCESS_KEY"`.
 
 ## Recording procedure
-1. Start server: `PYTHONPATH=src .venv/Scripts/python.exe -m uvicorn proofgrid.api.app:app --port 8137` (running) and port 8138 with `PROOFGRID_DEMO_MODE=0` (running).
-2. Start ffmpeg: `ffmpeg -y -f gdigrab -framerate 24 -i desktop -c:v libx264 -preset ultrafast -crf 23 /c/Users/NYAN SWAN SAUNG/proofgrid/video_raw.mp4`
-3. Execute the script below in the terminal (each block = one terminal call).
-4. Stop ffmpeg (taskkill / stop process).
-5. Trim: `ffmpeg -i video_raw.mp4 -ss <start> -to <end> -c copy proofgrid-walkthrough.mp4`
-6. Publish video_raw/trimmed file; URL = local file path (Devpost: "in preparation").
 
-## Script (blocks)
+1. Start the server as above. Open the UI in a browser.
+2. Start a screen recorder (for example OBS, or Windows Xbox Game Bar). The build VM has no ffmpeg or display recorder, so recording is a local manual step.
+3. Follow the script below. Keep the browser and terminal visible.
+4. Stop the recorder and trim to 3–5 minutes.
+5. Upload to YouTube (unlisted is fine) and put the link in `docs/DEVPOST.md` under **Video**.
 
-**Block 1 — Problem & intro (0:00–0:40)**
-- Type: `echo "AI agents say 'done'. ProofGrid proves it."`
-- `curl -s http://127.0.0.1:8137/health | python3 -m json.tool`
-- Show: `curl -s http://127.0.0.1:8137/agents | python3 -m json.tool | head -40`
-- On-screen text: agents never self-certify; every result carries evidence.
+## Script
 
-**Block 2 — Submit a real workflow (0:40–1:40)**
-- `curl -s -X POST .../workspaces -d '{"name":"demo","user_email":"demo@proofgrid.local"}'`
-- `curl -s -X POST .../projects -d '{"workspace_id":"...","name":"clean","source_path":"evaluation/fixtures/clean_project","kind":"path"}'`
-- `curl -s -X POST .../workflows -d '{"project_id":"..."}'`
-- `curl -s -X POST .../workflows/<id>/run`
-- Poll `GET /workflows/<id>` until `completed`.
-- Show result: `release_ready`, verdicts all verified.
+**Block 1 — Problem and intro (0:00–0:35)**
+- Show the home page and the line "Proof-carrying agent execution".
+- Say: AI agents say "done" from text. ProofGrid proves it.
+- Terminal: `curl -s http://127.0.0.1:8137/health | python3 -m json.tool` (no auth needed).
+- With gate on, show: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8137/workspaces` → `401`, then the same call with `-u "proofgrid:$PROOFGRID_ACCESS_KEY"` → `200`. This shows the access gate for public exposure.
 
-**Block 3 — Evidence explorer (1:40–2:20)**
-- `GET /workflows/<id>/tasks` — all 7 agents executed/verified.
-- `GET /workflows/<id>/evidence` — list artifacts with content hashes.
-- `GET /evidence/<id>/test_output` → `sha256sum` matches content_hash.
-- On-screen text: evidence is downloadable and hash-verified; no fabricated traces.
+**Block 2 — One-click clean demo (0:35–1:25)**
+- In the browser, click **Run clean demo → release_ready**.
+- Show 7 tasks, report decision `release_ready`, 17 events in the timeline.
+- Show the workflow history row with `completed` and `decision: release_ready`.
 
-**Block 4 — Failure handled safely (2:20–3:00)**
-- Submit `evaluation/fixtures/defective_project` (syntax error + failing test + unsatisfied dependency).
-- Poll → `completed`, decision `blocked`.
-- Show conditions: compile SyntaxError, unsatisfied requirement `mymod==99.99.99`; independent_verifier verdict `rejected`.
+**Block 3 — Evidence explorer (1:25–2:05)**
+- Point at the evidence list: artifacts with SHA-256 hashes. Click a Download link and show the file opens.
+- Terminal: `curl -s -u "proofgrid:$PROOFGRID_ACCESS_KEY" http://127.0.0.1:8137/workflows/<id>/events | python3 -m json.tool | head -40` (adjust for the workflow id shown in the UI).
+- Say: evidence is real tool output with hashes; the verifier re-runs the checks itself.
 
-**Block 5 — Human approval gate (3:00–3:45)** (port 8138, demo_mode=0)
-- Submit clean project → run → `blocked` at `awaiting_approval`.
-- `POST .../approve -d '{"decision":true}'` → `completed`, `release_ready`.
-- New project → approve `false` → `failed`. Gate works both ways.
+**Block 4 — Defective project (2:05–2:45)**
+- Click **Run defective demo → blocked**.
+- Show decision `blocked` with conditions: compile error, failing test, missing dependency.
+- Show history now has two rows; click **View** on the older run to show the record is persistent.
 
-**Block 6 — Differentiation & honesty (3:45–4:30)**
-- Show public URL text: `https://pontiac-cool-normally-equivalent.trycloudflare.com`
-- Show docs/KNOWN_LIMITATIONS.md (no model keys, no VM sandbox, single-user, ephemeral URL).
-- Rubric mapping: architecture 35% / innovation 25% / utility 25% / demo 15%.
+**Block 5 — Human approval gate (2:45–3:30)**
+- Restart the server with `PROOFGRID_DEMO_MODE=0` (and the same key).
+- Click **Run clean demo** → workflow status `blocked`, task `awaiting_approval`, Approve and Reject buttons appear.
+- Click **Approve release** → workflow completes with `release_ready`.
+- Optional: run again and click **Reject** → workflow fails. The gate works both ways.
+- Note: a blocked workflow holds one active workflow slot until approved, rejected, or cancelled; `PROOFGRID_MAX_WORKFLOWS` caps active workflows and returns HTTP 429 over the cap.
 
-**Block 7 — Close (4:30–5:00)**
-- `git log --oneline` — real commits, real tests.
-- Final line: "Autonomous execution, independently verifiable."
+**Block 6 — Honesty and close (3:30–4:15)**
+- Show `docs/KNOWN_LIMITATIONS.md`: one shared key (not user accounts), no container sandbox, deterministic checks with no model call, no public URL yet.
+- Terminal: `.venv/bin/python -m pytest tests -q -p no:warnings` → 36 passed; `.venv/bin/python evaluation/run_eval.py` → 10/10.
+- Close: "Autonomous execution, independently verifiable."
 
-## Acceptance criteria for the video
-- Shows the real running server, real curl calls, real JSON responses.
-- No edited/faked execution traces.
+## Acceptance criteria
+
+- Shows the real running server, UI, and real JSON responses.
+- No edited or faked execution traces.
 - Failures (defective project, rejected approval) shown honestly.
-- Duration 3–5 min after trimming.
-
-## Fallback (if recording fails)
-Exact script above stands as the recording plan; the remaining manual step is executing the recording and uploading the file.
+- Duration 3–5 minutes.
+- The uploaded link in `docs/DEVPOST.md` is checked in a private window before submitting.

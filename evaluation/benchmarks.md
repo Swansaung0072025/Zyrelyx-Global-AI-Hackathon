@@ -33,7 +33,7 @@ Durations include project copy, subprocess pytest runs (two runs per workflow: t
 
 - One workflow at a time, synchronous request.
 - No queue, no worker pool, no caching of test results.
-- `PROOFGRID_MAX_WORKFLOWS` is configured but not enforced.
+- `PROOFGRID_MAX_WORKFLOWS` is enforced as a cap on active workflows (pending, running, blocked); extra creates return HTTP 429. It does not measure CPU or memory.
 - Per-task timeout is `PROOFGRID_TASK_TIMEOUT_SECONDS` (default 300 s).
 
 ## Reproduce

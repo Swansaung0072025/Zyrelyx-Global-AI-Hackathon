@@ -1,6 +1,6 @@
 # ProofGrid — Tasks
 
-State after the 2026-12-23 session (verified on Linux VM, Python 3.12.3).
+State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 
 ## Done and verified
 - [x] Phase Zero docs: ENVIRONMENT_AUDIT, RESOURCE_INVENTORY, EXISTING_PROJECT_ASSESSMENT
@@ -13,16 +13,20 @@ State after the 2026-12-23 session (verified on Linux VM, Python 3.12.3).
 - [x] Frontend intake form visible; errors shown; approval buttons wired
 - [x] Approval gate: blocks, persists `blocked`, resumes on approve without re-running decided tasks; reject fails the workflow
 - [x] Security: upload filename handling, allowed source roots, safe zip extraction, CORS same-origin default
+- [x] Shared-key access gate (`PROOFGRID_ACCESS_KEY`, Basic auth or `X-ProofGrid-Key`); production refuses to start without a key
+- [x] `PROOFGRID_MAX_WORKFLOWS` enforced (active workflows; HTTP 429 over the cap)
+- [x] One-click clean and defective demo buttons on the home page
+- [x] Workflow history list + `GET /workflows` + View past run
 - [x] Schema created on startup and by `cli db init`
-- [x] Test DB isolation fixed (separate temp DB per test)
-- [x] 27 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
-- [x] HTTP end-to-end verified; browser run verified with screenshot
-- [x] Docs corrected to match the code
+- [x] Test DB isolation: unique temp DB per test, stale WAL/SHM removed
+- [x] 36 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
+- [x] HTTP end-to-end verified with gate on and off; browser run verified with refreshed screenshots
+- [x] Docs corrected to match the code (`VIDEO_PLAN.md` rewritten; stale tunnel URL removed)
+- [x] CI lint step fixed (`uvx ruff check`, no venv install error)
 
 ## Not done (manual or external)
-- [ ] Public deployment (needs hosting account). Preview is private to the signed-in owner.
-- [ ] Walkthrough video: file exists, not re-recorded on a deployed URL, not uploaded
+- [ ] Public deployment (needs hosting account). Preview is private to the signed-in owner. Netlify URL returned 404 on 2026-12-24.
+- [ ] Walkthrough video: file exists, not re-recorded or watched, not uploaded
 - [ ] Devpost submission
 - [ ] Eligibility and team confirmation
-- [ ] Commit and push this session's changes
-- [ ] Optional: authentication layer, container sandbox, GitHub/CI integration, model provider integration
+- [ ] Optional: per-user accounts, container sandbox, GitHub/CI integration, model provider integration

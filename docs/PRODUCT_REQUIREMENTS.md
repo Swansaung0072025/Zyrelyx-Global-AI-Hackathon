@@ -36,7 +36,7 @@ ProofGrid — an autonomous release-readiness engineering platform. A user suppl
 - Read-only tools default; write ops require authorization.
 - Bounded retries, timeouts, cancellation; no infinite loops.
 - Deterministic outputs for deterministic operations (no model use for compile/test/scan).
-- Single-user demo: no authentication in this build; intake restricted to allowed source roots (see SECURITY.md).
+- Single-user demo: shared-key access gate (`PROOFGRID_ACCESS_KEY`), no per-user accounts; intake restricted to allowed source roots; active workflow cap (see SECURITY.md).
 
 ## Out of scope for MVP
 

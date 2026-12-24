@@ -10,7 +10,7 @@ AI agents claim work is complete from convincing text alone. There is no inspect
 
 ## What runs today
 
-A user submits a project (path under allowed roots, or a ZIP). Seven specialist agents run:
+A user clicks one of the two demo buttons (or submits a project path under allowed roots, or a ZIP). Seven specialist agents run:
 
 | Agent | Work | Tools |
 |---|---|---|
@@ -24,6 +24,8 @@ A user submits a project (path under allowed roots, or a ZIP). Seven specialist 
 
 Decision: `release_ready` or `blocked`, with conditions and evidence links.
 
+The UI has one-click **Run clean demo → release_ready** and **Run defective demo → blocked** buttons, plus a workflow history list (last 20 runs, View reopens a past run).
+
 ## Proof-carrying execution
 
 - Statuses: `pending`, `running`, `executed`, `verified`, `rejected`, `awaiting_approval`, `failed`, `cancelled`.
@@ -33,26 +35,32 @@ Decision: `release_ready` or `blocked`, with conditions and evidence links.
 - Every state change is written to the `events` table and JSONL log; the UI timeline shows those real events.
 - Approval gate: approve resumes without re-running decided tasks; reject fails the workflow.
 
-## Verified results (2026-12-23, Python 3.12.3, Linux VM)
+## Safe to expose
+
+- Shared-key access gate: set `PROOFGRID_ACCESS_KEY`; every route except `/health` needs HTTP Basic auth (user `proofgrid`, password = key) or `X-ProofGrid-Key`. Missing or wrong key → 401. `APP_ENV=production` without a key → app refuses to start.
+- Active workflow cap: `PROOFGRID_MAX_WORKFLOWS` (default 5) counts pending, running, and blocked workflows; extra creates → HTTP 429.
+- There is still one shared key, not user accounts, and no per-IP rate limit.
+
+## Verified results (2026-12-24, Python 3.12.3, Linux VM)
 
 | Check | Result |
 |---|---|
-| `pytest tests` | 27 passed |
+| `pytest tests` | 36 passed |
 | `evaluation/run_eval.py` | 10/10 scenarios passed |
-| `smoke_test.py` | 6/6 checks passed |
-| Browser run (clean fixture) | 7 tasks, `release_ready`, 12 evidence artifacts, 17 events |
-| HTTP run (clean / defective) | ~3.5 s / ~3.4 s, `release_ready` / `blocked` with 2 conditions |
+| `smoke_test.py` | all checks passed |
+| Browser run | one-click clean → `release_ready` (7 tasks, 17 events); one-click defective → `blocked`; history and View work |
+| HTTP gate check | `/health` 200 open; other routes 401 without key; 200 with header or Basic auth |
 
 ## Honest limitations
 
-- No authentication (single-user demo; do not expose publicly without a proxy).
+- One shared key, not accounts; no per-user ownership checks or rate limit.
 - No container sandbox; submitted code runs pytest as a subprocess on the host VM.
 - No LLM wired in; checks are deterministic.
-- No public URL yet; video file exists but was not re-verified or uploaded.
+- No public URL yet; video file exists but was not re-recorded or uploaded.
 - Full list: `KNOWN_LIMITATIONS.md`.
 
 ## Links
 
 - Repository: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
-- Public URL: not available yet (preview is private to the signed-in owner)
-- Video: `proofgrid-walkthrough.mp4` in the repo, not yet uploaded
+- Public URL: not available yet (preview is private to the signed-in owner; old Netlify URL returned 404 on 2026-12-24)
+- Video: `proofgrid-walkthrough.mp4` in the repo, not re-verified or uploaded

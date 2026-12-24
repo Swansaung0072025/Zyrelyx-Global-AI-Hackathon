@@ -5,12 +5,14 @@
 Run from the repository root:
 
 ```bash
-.venv/bin/python -m pytest tests -q -p no:warnings   # unit, integration, adversarial, security
+.venv/bin/python -m pytest tests -q -p no:warnings   # unit, integration, adversarial, security, access, limits
 .venv/bin/python evaluation/run_eval.py              # real scenarios -> evaluation/results.jsonl
 .venv/bin/python smoke_test.py                       # HTTP smoke test with TestClient
 ```
 
 On Windows use `.venv\Scripts\python.exe`.
+
+If `PROOFGRID_ACCESS_KEY` is set in the environment, `smoke_test.py` sends it as `X-ProofGrid-Key` and adds two gate checks: a request without the key and a request with a wrong key must both return 401.
 
 ## Test files
 
@@ -22,14 +24,29 @@ On Windows use `.venv\Scripts\python.exe`.
 | `tests/test_api.py` | 3 | `/health`, `/agents` (7), `/tools` (8) |
 | `tests/test_resume_cancel.py` | 4 | cancellation, auto-approve release run, status transitions |
 | `tests/test_security_and_events.py` | 8 | upload name handling, non-zip rejection, outside-root rejection, traversal archive at intake, real event log API, approval gate block → approve (no re-run), reject → failed |
+| `tests/test_access_and_limits.py` | 9 | gate off when no key; 401 without key; wrong key / wrong user / malformed header rejected; header and Basic auth accepted; mutating route blocked without key; production guard (subprocess); active workflow limit in engine; HTTP 429 on limit; `GET /workflows` history with decision |
 
-Each test gets its own temporary SQLite database (`tests/conftest.py`).
+Each test gets its own temporary SQLite database with a unique name (`tests/conftest.py`, autouse fixture). Stale WAL/SHM files are removed too, because a leftover WAL file could replay old rows into a new test database.
 
-## Last verified result (2026-12-23, Linux, 2 vCPU, 4 GB RAM, Python 3.12.3)
+## Last verified result (2026-12-24, Linux, 2 vCPU, 4 GB RAM, Python 3.12.3)
 
 ```
-27 passed
+36 passed
 ```
+
+`evaluation/run_eval.py`: 10/10 scenarios passed (timings refreshed; see `evaluation/results.jsonl`).
+
+`smoke_test.py`: all checks passed.
+
+Browser check (2026-12-24, full browser, local server):
+- One-click clean demo → `release_ready`, 7 tasks, 17 events
+- One-click defective demo → `blocked`, 7 tasks
+- Workflow history showed both runs with decisions; View opened a past run with its report and tasks
+
+HTTP check with gate on (2026-12-24):
+- `/health` → 200 without key
+- `/agents`, `/workspaces`, `/` → 401 without key, with `WWW-Authenticate: Basic`
+- `/agents` with `X-ProofGrid-Key` → 200; `/workspaces` with Basic auth → 200
 
 ## Evaluation harness
 
@@ -48,7 +65,7 @@ Each test gets its own temporary SQLite database (`tests/conftest.py`).
 | approval_gate_block_approve_resume | blocks, resumes, decided tasks not re-run | PASS |
 | approval_gate_reject | blocks, then workflow fails | PASS |
 
-10/10 passed. Each workflow run took about 4–5.5 s in this environment.
+10/10 passed. Each workflow run took about 1.3–1.5 s in this environment on 2026-12-24.
 
 ## Fixtures
 
@@ -58,4 +75,4 @@ Each test gets its own temporary SQLite database (`tests/conftest.py`).
 
 ## Not covered
 
-Model-provider outage and rate limits (no model is called), concurrent duplicate workflow runs, mid-run crash recovery outside the approval gate. See `KNOWN_LIMITATIONS.md`.
+Model-provider outage and rate limits (no model is called), concurrent duplicate workflow runs (execution is synchronous), per-IP rate limiting (not implemented), mid-run crash recovery outside the approval gate. See `KNOWN_LIMITATIONS.md`.

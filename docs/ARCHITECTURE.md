@@ -1,6 +1,6 @@
 # ProofGrid — Architecture
 
-**Status:** implemented and verified on 2026-12-23 (27 tests, 10 evaluation scenarios, smoke test, real browser run)  
+**Status:** implemented and verified on 2026-12-24 (36 tests, 10 evaluation scenarios, smoke test, real browser run)  
 **Stack:** Python 3.12 verified (declared `>=3.10`), FastAPI, SQLAlchemy/SQLite (Alembic), Pydantic, uvicorn; vanilla HTML/JS frontend; pip/venv.
 
 ## Product objective
@@ -12,7 +12,9 @@ ProofGrid is a proof-carrying agent execution platform for release-readiness eng
 ### Layer A — User interface (`frontend/`)
 
 Single-page vanilla HTML/JS app served by the FastAPI backend (`/`). Views:
+- One-click demo buttons for the bundled clean and defective fixtures
 - Workspace + project intake (local path or ZIP upload)
+- Workflow history list (last 20 runs; View reopens a past run)
 - Workflow execution dashboard with real task statuses
 - Evidence explorer (downloadable artifacts with content hashes)
 - Release decision report
@@ -23,10 +25,10 @@ The frontend reads exclusively from the API; it never simulates backend state.
 ### Layer B — Application API (`src/proofgrid/api/app.py`)
 
 Endpoints:
-- `GET /health` — health check
+- `GET /health` — health check (public; every other route is behind the access gate when `PROOFGRID_ACCESS_KEY` is set)
 - `POST /workspaces`, `GET /workspaces` — workspace management
 - `POST /projects` — project intake (path or uploaded archive; archive safety-checked before extraction)
-- `POST /workflows`, `GET /workflows/{id}` — workflow lifecycle
+- `POST /workflows`, `GET /workflows` (history, newest first, `limit` up to 100), `GET /workflows/{id}` — workflow lifecycle
 - `POST /workflows/{id}/run` — start/resume execution
 - `GET /workflows/{id}/tasks`, `/evidence`, `/events` — execution introspection (events come from the `events` table)
 - `POST /workflows/{id}/cancel`, `/approve` — cancellation and human approval
@@ -35,7 +37,7 @@ Endpoints:
 - `POST /uploads` — archive intake (zip only, safe filename, stored under a generated name)
 - `GET /` and `/static/*` — frontend
 
-There is **no authentication** in this build; any caller can use the API. Ownership is modelled in the schema but not enforced by routes. See `SECURITY.md`. Intake is restricted to `PROOFGRID_ALLOWED_SOURCE_ROOTS` defaulting to `evaluation/fixtures` and `data/uploads`.
+Access is protected by a **shared-key gate** (`PROOFGRID_ACCESS_KEY`): HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`; missing or wrong credentials get 401 with `WWW-Authenticate`. With `APP_ENV=production` and no key the app refuses to start. There are no user accounts and ownership is modelled in the schema but not enforced per user. See `SECURITY.md`. Intake is restricted to `PROOFGRID_ALLOWED_SOURCE_ROOTS` defaulting to `evaluation/fixtures` and `data/uploads`. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; `POST /workflows` over the cap returns 429.
 
 ### Layer C — Orchestration engine (`src/proofgrid/orchestration/engine.py`)
 
@@ -46,6 +48,7 @@ Typed DAG workflow engine:
 - Bounded retries, timeouts, cancellation
 - Human approval gate before release publish (pending → approved/rejected; resume re-executes only pending work)
 - Resume skips already-decided tasks (no repeated side effects)
+- Active workflow cap (`PROOFGRID_MAX_WORKFLOWS`, default 5): counts pending, running and blocked workflows; extra creates raise `WorkflowLimitError`
 
 Default DAG definition (logical task ids → agents):
 
@@ -88,7 +91,7 @@ Structured JSONL events (workflow.created, task.started, task.finished, approval
 
 ### Layer H — Persistence and deployment
 
-Single-file SQLite database; zero external services; runs offline. Dependencies are declared in `pyproject.toml` (no lockfile). `alembic` migrations are versioned. Config via environment variables only (`.env.example` template; no secrets committed).
+Single-file SQLite database; zero external services; runs offline. Dependencies are declared in `pyproject.toml` (no lockfile). `alembic` migrations are versioned. Config via environment variables only (`.env.example` template; no secrets committed). For a public URL: `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, a persistent disk for `data/`, one worker. No public deployment exists yet.
 
 ## Mermaid diagram
 

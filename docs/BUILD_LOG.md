@@ -33,6 +33,17 @@
 - Verified over HTTP on the build VM (clean → `release_ready` ~3.5 s; defective → `blocked`; outside-root path → 400) and in a real browser (7 tasks, 12 evidence artifacts, 17 events)
 - Not done: public hosting, video upload, Devpost submission, commit/push
 
+## Dec 24 — Public-exposure hardening session (Linux VM, Python 3.12.3)
+
+- Shared-key access gate: `PROOFGRID_ACCESS_KEY`; HTTP Basic user `proofgrid` or header `X-ProofGrid-Key`; every route except `/health`; 401 with `WWW-Authenticate`; `APP_ENV=production` without a key refuses to start
+- `PROOFGRID_MAX_WORKFLOWS` enforced: active = pending, running, blocked; extra creates raise `WorkflowLimitError` and return HTTP 429
+- `GET /workflows` history endpoint; UI workflow history list with View; one-click clean and defective demo buttons
+- Test DB isolation: autouse fixture with unique DB per test; stale WAL/SHM files removed (fixed replay of old rows)
+- CI lint step fixed: `uvx ruff check src/ tests/ || true` (previous `uv pip install ruff` failed with no venv)
+- Docs updated and `VIDEO_PLAN.md` rewritten (stale tunnel URL and Windows-only paths removed); screenshots refreshed
+- Verified: 36 tests pass, 10/10 eval scenarios pass, smoke test passes; gate 401/200 over HTTP with key set; browser one-click clean and defective demos, history and View work
+- Not done: public hosting (no hosting token; Netlify URL returned 404), video re-record/upload, Devpost submission, eligibility confirmation
+
 ## Remaining (per playbook schedule)
 
 - Dec 22–27: security hardening, frontend polish, adversarial suite, evaluation fixtures (results.jsonl)

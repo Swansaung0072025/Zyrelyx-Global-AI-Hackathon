@@ -26,13 +26,14 @@ ProofGrid is a proof-carrying agent execution platform for release-readiness che
 5. `independent_verifier` re-runs the checks itself; it does not trust the first agents' reports.
 6. `release_decision` builds the report only from verifier verdicts.
 7. Release publish passes through an approval gate. Approve resumes the workflow without re-running decided tasks. Reject fails the workflow.
-8. The UI shows real database state: task statuses, the report, evidence downloads, and the event timeline.
+8. The UI shows real database state: task statuses, the report, evidence downloads, and the event timeline. Two one-click demo buttons run the bundled clean and defective fixtures, and a workflow history list shows past runs with status and decision and can reopen any of them.
+9. Access is protected by one shared key (`PROOFGRID_ACCESS_KEY`): every route except `/health` needs HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header. In production the app refuses to start without a key. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`; extra creates return HTTP 429.
 
 ## Technical architecture
 
 Single-process Python: FastAPI, SQLAlchemy + SQLite (Alembic migrations), Pydantic. Vanilla JS frontend served by the same process.
 
-- **API:** workspaces, projects, workflows, run, cancel, approve, tasks, events, evidence, agents, tools, health.
+- **API:** workspaces, projects, workflows (create, list history, get, run, cancel, approve), tasks, events, evidence, agents, tools, health. All routes except `/health` sit behind the shared-key access gate.
 - **Orchestrator:** topological ordering, cycle detection, checkpoints after each task, bounded retries, timeouts, cancellation, approval gate, resume that skips decided tasks.
 - **Agent runtime:** 7 specialists, each with declared tools, permissions, budgets and success conditions.
 - **Tools:** 8 deterministic, read-only tools (project_inspect, read_file, python_compile, run_pytest, dependency_audit, secret_scan, generate_diff, archive_safety_check). Writes need explicit authorization.
@@ -61,7 +62,7 @@ Pre-merge checks with an audit trail, CI gatekeeping, auditable AI-assisted codi
 
 ## Future work
 
-Authentication and multi-tenant ownership, stable public hosting, GitHub app and CI integration, container-isolated test execution, model-assisted remediation drafted from verified findings, usage tracking.
+Per-user accounts and multi-tenant ownership, per-IP rate limiting, stable public hosting, GitHub app and CI integration, container-isolated test execution, model-assisted remediation drafted from verified findings, usage tracking.
 
 ## Technology stack
 
@@ -71,17 +72,19 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 
 ## Links
 
-- **Live URL:** `PUBLIC_URL` — not yet available. Current build runs on the build VM; preview is private to the signed-in owner.
+- **Live URL:** `PUBLIC_URL` — not yet available. Current build runs on the build VM; preview is private to the signed-in owner. The old Netlify URL returned 404 on 2026-12-24; do not paste it. When deployed, also share the access key with judges.
+- **Access key:** `ACCESS_KEY` — send through Devpost or a private channel; never commit it.
 - **Repository:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
-- **Video:** `VIDEO_URL` — `proofgrid-walkthrough.mp4` is in the repository; not yet uploaded.
+- **Video:** `VIDEO_URL` — `proofgrid-walkthrough.mp4` is in the repository but was not re-recorded or uploaded; do not paste an unverified link.
 
-## Verified results (2026-12-23)
+## Verified results (2026-12-24)
 
-- 27/27 pytest tests passed
+- 36/36 pytest tests passed (includes access gate, active workflow limit, workflow history)
 - 10/10 evaluation scenarios passed (`evaluation/results.jsonl`)
-- Smoke test: all 6 checks passed
-- Browser run: clean fixture → `release_ready`, 7 agent tasks, 12 evidence artifacts, 17 events
+- Smoke test: all checks passed
+- HTTP check with gate on: `/health` 200 open; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
+- Browser check: one-click clean demo → `release_ready` (7 tasks, 17 events); one-click defective demo → `blocked` (7 tasks); history list showed both runs and View reopened a past run
 
 ## Known limitations (state these honestly)
 
-No authentication, process-only sandbox for submitted code, no public deployment yet, no model provider wired in, video not yet uploaded.
+Shared key only (no per-user accounts), no per-IP rate limit, process-only sandbox for submitted code, no public deployment yet, no model provider wired in, video not re-recorded or uploaded.

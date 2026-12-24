@@ -8,8 +8,9 @@ Built for the Zyrelyx Global AI Hackathon 2026 (build window Dec 1–31, 2026; d
 
 ## Status
 
-- **Working vertical slice**, verified in this build environment: 27 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and a full workflow was run through the UI in a real browser.
-- **Local single-user demo.** There is no login in this build (see Security). Do not expose it to the internet without an authenticating reverse proxy.
+- **Working vertical slice**, verified in this build environment: 36 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and the UI flow (one-click clean and defective demos, workflow history, evidence, events) was run in a real browser.
+- **Shared-key access gate.** Set `PROOFGRID_ACCESS_KEY` to require HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`. With `APP_ENV=production`, the app refuses to start without a key. There are still no per-user accounts (see Security).
+- **Active workflow limit.** `PROOFGRID_MAX_WORKFLOWS` (default 5) caps active workflows (pending, running, blocked). Extra creates return HTTP 429.
 - **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step).
 
 ## Quick Start
@@ -36,6 +37,8 @@ On Windows use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
 `./deploy.sh 8137` does steps 2–4 for you.
 
 By default, project intake accepts only paths under `evaluation/fixtures` and `data/uploads` (plus uploaded `.zip` files). Set `PROOFGRID_ALLOWED_SOURCE_ROOTS` to add your own project folders.
+
+For a public URL, set `PROOFGRID_ACCESS_KEY` to a long random value and `APP_ENV=production`. Judges then use HTTP Basic auth: user `proofgrid`, password = the key. API clients can send `X-ProofGrid-Key: <key>` instead. Locally, leave the key empty to turn the gate off. The home page has two one-click demo buttons (clean fixture → `release_ready`, defective fixture → `blocked`) and a workflow history list.
 
 ## What ProofGrid Does
 
@@ -79,16 +82,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram, agent con
 ## Tests and Evaluation
 
 ```bash
-.venv/bin/python -m pytest tests -q -p no:warnings   # 27 tests
+.venv/bin/python -m pytest tests -q -p no:warnings   # 36 tests
 .venv/bin/python evaluation/run_eval.py              # 10 real scenarios -> results.jsonl
 .venv/bin/python smoke_test.py                       # end-to-end smoke test
 ```
 
 Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 
-- `pytest`: 27 passed, 0 failed
+- `pytest` (2026-12-24): 36 passed, 0 failed (includes access gate, active workflow limit, and workflow history tests)
 - `evaluation/run_eval.py`: 10/10 scenarios passed (clean → `release_ready`; defective → `blocked`; prompt injection → `blocked`; archive traversal / outside-root / corrupt archive / invalid path rejected; approval gate blocks then resumes; reject fails the workflow)
-- `smoke_test.py`: all 6 checks passed
+- `smoke_test.py`: all checks passed
+- HTTP check with `PROOFGRID_ACCESS_KEY` set (2026-12-24): `/health` 200 without key; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
+- Browser check (2026-12-24): one-click clean demo → `release_ready`, one-click defective demo → `blocked`, 7 tasks each, history list shows both runs and opens a past run
 - Live HTTP run on port 3000: clean workflow ~3.5 s, 12 evidence artifacts, 17 events
 
 ## Documentation
@@ -108,7 +113,7 @@ Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 
 ## Security Note
 
-This is a single-user demo build with **no authentication**. Anyone who can reach the API can create workspaces and run workflows. It binds to localhost by default. Input is restricted (allowed source roots, zip-only uploads with generated file names, archive traversal/bomb checks, no shell strings), but do not put it on the public internet without an authenticating proxy.
+This is a single-user demo build with a **shared-key access gate**, not user accounts. When `PROOFGRID_ACCESS_KEY` is set, every route except `/health` requires HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header; wrong or missing keys get 401. `APP_ENV=production` without a key stops the app at startup. Anyone with the shared key can use the whole API, and there is no rate limit. Active workflows are capped by `PROOFGRID_MAX_WORKFLOWS`. It binds to localhost by default. Input is restricted (allowed source roots, zip-only uploads with generated file names, archive traversal/bomb checks, no shell strings). See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Third-Party Disclosures
 

@@ -1,32 +1,59 @@
 # ProofGrid — Security
 
-**Scope:** single-user demo build, offline-first. No authentication in this build. This file states what is implemented and what is not.
+**Scope:** single-user demo build, offline-first. Access is protected by one shared key (`PROOFGRID_ACCESS_KEY`). This file states what is implemented and what is not. Last verified: 2026-12-24.
+
+## Shared-key access gate
+
+- Set `PROOFGRID_ACCESS_KEY` to a long random value to turn the gate on. Leave it empty for local development only.
+- Every route except `GET /health` then requires one of:
+  - HTTP Basic auth: username `proofgrid`, password = the key (browsers prompt for it, so the UI and downloads work), or
+  - header `X-ProofGrid-Key: <key>` (for scripts and API clients).
+- Missing, wrong, malformed, or wrong-username credentials get `401` with `WWW-Authenticate: Basic realm="ProofGrid"`.
+- Key comparison uses `hmac.compare_digest` (constant time). The key is never logged.
+- With `APP_ENV=production` and no key, the app raises an error at startup and does not serve. This is tested by a subprocess test.
+- `GET /health` stays public for hosting health checks. It reports `database` (the configured URL) and `model_provider`; it does not report the key.
+
+Limits of the gate:
+
+- One shared key for all callers. No user accounts, sessions, roles, or per-workspace ownership checks.
+- No per-IP rate limit. Abuse is bounded only by the active workflow cap and the file size limit.
+- Rotating the key means changing the environment variable and restarting.
+
+## Active workflow limit
+
+`PROOFGRID_MAX_WORKFLOWS` (default 5) caps the number of workflows in state `pending`, `running`, or `blocked`. Creating a workflow over the cap raises `WorkflowLimitError` and the API returns HTTP `429`. Cancelling or completing a workflow frees a slot. A workflow stuck in `blocked` (awaiting approval) still holds a slot until it is approved, rejected, or cancelled.
 
 ## Threat model and controls
 
 | Threat | Control | Status |
 |---|---|---|
+| Unauthenticated access on a public URL | Shared access key (Basic auth or `X-ProofGrid-Key`) on all routes except `/health`; required in production | Implemented, tested |
+| Workflow flooding / database growth from active runs | Active workflow cap `PROOFGRID_MAX_WORKFLOWS` enforced in the engine; HTTP 429 over the API | Implemented, tested |
 | Upload filename path traversal | Upload accepts only `[A-Za-z0-9][A-Za-z0-9._-]*.zip`, checks zip magic, stores under a generated UUID name in `data/uploads/` | Implemented, tested |
 | Reading arbitrary host folders via `source_path` | Intake resolves the path and rejects anything outside `PROOFGRID_ALLOWED_SOURCE_ROOTS` (default: `evaluation/fixtures`, `data/uploads`) | Implemented, tested, verified over HTTP (400) |
 | Zip bomb / traversal archive / symlink archive | `archive_safety_check` before extraction; extraction is member-by-member with `..`, absolute path, backslash, symlink, count and 100 MB size limits; target must resolve inside the project directory | Implemented, tested |
 | Path traversal in file tools | `_safe_file_path` rejects absolute paths, `..`, and escapes from the project root | Implemented, tested |
 | Prompt injection in repository content | Repository text is only read and pattern-scanned; tools never treat it as instructions; no model is called for core checks | Implemented; fixture `evaluation/fixtures/injected_project` still yields `blocked` |
-| Secret leakage in logs / source | Config reads env names only; `.env` and `data/` are gitignored; secret scan of the repo finds only intentional test fixtures | Verified by grep on 2026-12-23 |
+| Secret leakage in logs / source | Config reads env names only; `.env` and `data/` are gitignored; the access key is read from env and never written to the database or logs; secret scan finds only intentional test fixtures | Verified by grep on 2026-12-24 |
 | XSS in frontend | DOM built with `textContent` / `createElement`; no user data written through `innerHTML` | Implemented (reviewed) |
 | SQL injection | SQLAlchemy ORM with bound parameters | Implemented (reviewed) |
 | SSRF | No server-side fetch of user-supplied URLs | Implemented (reviewed) |
-| CSRF | Same-origin API by default; CORS middleware is only enabled with an explicit `PROOFGRID_CORS_ORIGINS` list and no credentials | Implemented (reviewed) |
-| Runaway retries / loops | Bounded retries (`PROOFGRID_MAX_RETRIES`), per-task timeout (`PROOFGRID_TASK_TIMEOUT_SECONDS`), sync single-process execution | Partially implemented (see limitations) |
+| CSRF | Same-origin API by default; CORS middleware is only enabled with an explicit `PROOFGRID_CORS_ORIGINS` list and no credentials; allowed headers include `Authorization` and `X-ProofGrid-Key` | Implemented (reviewed) |
+| Runaway retries / loops | Bounded retries (`PROOFGRID_MAX_RETRIES`), per-task timeout (`PROOFGRID_TASK_TIMEOUT_SECONDS`), sync single-process execution, active workflow cap | Partially implemented (see limitations) |
 | Malicious Python code in a submitted project | User code is never imported into the app process. Compile uses `py_compile`; tests run as a subprocess with a timeout. **No container/VM/network isolation** | Partial: process isolation only |
-| Unauthorized access / IDOR / multi-tenant isolation | **Not implemented.** There is no login and no per-user authorization. All workspaces, projects and workflows are readable and runnable by any caller | Not implemented (disclosed) |
-| Rate limiting / abuse | **Not implemented** | Not implemented (disclosed) |
+| Unauthorized access / IDOR / multi-tenant isolation | Shared key only. There are no per-user accounts and no per-route ownership checks. All workspaces, projects and workflows are visible to any caller who has the key | Partial (disclosed) |
+| Rate limiting / abuse | **No per-IP or per-user rate limit** | Not implemented (disclosed) |
 | Dependency vulnerability scanning | No vulnerability scanner; the dependency audit only checks imports vs installed packages | Not implemented (disclosed) |
 
-## Authentication and authorization
+## Before public exposure
 
-**This build has no authentication.** It is a single-user demo. Workspace and user IDs exist in the database for data modelling only, and no endpoint checks who is calling. The README, KNOWN_LIMITATIONS.md and JUDGE_REVIEW.md say so.
+1. Set `APP_ENV=production` and `PROOFGRID_ACCESS_KEY` to a long random value, for example with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Save it as a hosting secret, not in a file in the repo.
+2. Set `PROOFGRID_DEMO_MODE=0` if a human must approve release publish. In demo mode the approval is logged as auto-approved.
+3. Use a persistent disk for `data/` (SQLite file, evidence, runs) and one worker process. The engine is single-process and synchronous.
+4. Give the key only to judges and keep the repository free of it. Share the URL and key through the Devpost page or a private channel.
+5. Run `PROOFGRID_ACCESS_KEY=<key> .venv/bin/python smoke_test.py` locally (it sends the header), then check the public URL: `curl -i https://<host>/health` → 200 and `curl -i https://<host>/workspaces` → 401.
 
-Before any public deployment, add an authenticating reverse proxy or session auth and ownership checks on every route. Do not expose this server directly to the internet.
+The Freebuff preview is private to the signed-in owner and is not a public deployment.
 
 ## Sandbox policy
 
@@ -36,7 +63,8 @@ User-submitted projects are copied into `data/runs/project_<workspace>/proj_<nam
 
 - No real credentials in the repository; `.env.example` lists variable names only.
 - `data/`, `.env`, `.venv` are gitignored.
-- Optional model provider keys (`OPENROUTER_API_KEY`, `NVIDIA_NIM_API_KEY`) are read from the environment only.
+- `PROOFGRID_ACCESS_KEY`, `OPENROUTER_API_KEY`, and `NVIDIA_NIM_API_KEY` are read from the environment only.
+- Test keys are placeholders such as `test-access-key`, used only in tests.
 
 ## Verify before publishing
 

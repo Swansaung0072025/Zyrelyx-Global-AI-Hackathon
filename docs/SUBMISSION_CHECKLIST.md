@@ -1,27 +1,29 @@
 # ProofGrid — Submission Checklist
 
-State as of 2026-12-23. Only boxes backed by a real check are ticked.
+State as of 2026-12-24. Only boxes backed by a real check are ticked.
 
-## Done and verified in this session
+## Done and verified
 
 - [x] Working app: FastAPI + SQLite + vanilla JS, schema created on first start
 - [x] Full workflow verified over HTTP on the build VM: clean → `release_ready`, defective → `blocked`
-- [x] Full workflow verified in a real browser: 7 agents, report, 12 evidence artifacts, 17 events
-- [x] 27 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
+- [x] Full workflow verified in a real browser (2026-12-24): one-click clean demo → `release_ready`, one-click defective demo → `blocked`, 7 tasks each, history list shows both and View opens a past run, 17 events
+- [x] 36 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
+- [x] Shared-key access gate: `PROOFGRID_ACCESS_KEY` (HTTP Basic user `proofgrid` or `X-ProofGrid-Key`), 401 without a key, `/health` open, `APP_ENV=production` refuses to start without a key; verified by tests and over HTTP
+- [x] `PROOFGRID_MAX_WORKFLOWS` enforced (active = pending, running, blocked); HTTP 429 over the cap; verified by tests
+- [x] Workflow history: `GET /workflows` plus UI history list and View button
 - [x] Security fixes: upload filename handling, allowed source roots, safe zip extraction, CORS same-origin default
-- [x] Docs corrected to match the code: README, ARCHITECTURE, SECURITY, TESTING, KNOWN_LIMITATIONS, JUDGE_REVIEW, DEVPOST
+- [x] Docs corrected to match the code: README, ARCHITECTURE, SECURITY, TESTING, KNOWN_LIMITATIONS, JUDGE_REVIEW, DEVPOST, VIDEO_PLAN, JUDGE_CHEAT_SHEET, benchmarks
 - [x] Third-party notices present (`docs/THIRD_PARTY_NOTICES.md`)
-- [x] Screenshots: `docs/screenshot-home.png`, `docs/screenshot-workflow.png`
+- [x] Screenshots refreshed: `docs/screenshot-home.png`, `docs/screenshot-workflow.png` (2026-12-24, current UI)
 - [x] Submission copy: `docs/DEVPOST.md`
 - [x] Repo secret grep: only intentional test fixtures
 
 ## Not done (manual or external)
 
-- [ ] **Public URL.** Needs a hosting account (Render, Railway, Fly, etc.) with a Python runtime. The Freebuff preview is private to the signed-in owner; the old trycloudflare URL is expired.
-- [ ] **Walkthrough video upload.** `proofgrid-walkthrough.mp4` exists in the repo, but it was not re-recorded on the deployed URL and is not on YouTube.
+- [ ] **Public URL.** Needs a hosting account (Render, Railway, Fly, etc.) with a Python runtime. No hosting token exists in this VM. The Freebuff preview is private to the signed-in owner; the old trycloudflare URL is expired; `https://zyrelyx-global-ai-hackathon.netlify.app` returned 404 on 2026-12-24. When deployed: set `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, a persistent disk for `data/`; run `smoke_test.py` with the key locally and check `/health` → 200 and `/workspaces` → 401 on the public URL; add the URL and key to `docs/DEVPOST.md`.
+- [ ] **Walkthrough video.** `proofgrid-walkthrough.mp4` exists in the repo but was not watched or re-recorded (no ffmpeg/recorder in this VM) and is not on YouTube. Use `docs/VIDEO_PLAN.md`; upload the new recording and put the link in `docs/DEVPOST.md`.
 - [ ] **Devpost submission.** Not created or published.
 - [ ] **Eligibility and team confirmation.** Student status, legal age, team members — only the human can confirm.
-- [ ] **Commit and push.** This session's changes are uncommitted on the working branch.
 
 ## Submission copy
 
