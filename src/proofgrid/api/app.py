@@ -20,7 +20,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
@@ -353,8 +353,6 @@ def list_evidence(workflow_id: str, db: Db) -> list[EvidenceOut]:
 
 @app.get("/workflows/{workflow_id}/report")
 def get_report(workflow_id: str, db: Db):
-    from fastapi.responses import PlainTextResponse
-
     workflow = db.get(Workflow, workflow_id)
     if not workflow:
         raise HTTPException(status_code=404, detail="workflow not found")
