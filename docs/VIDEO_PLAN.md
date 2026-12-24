@@ -10,7 +10,7 @@
 
 **Target:** 3–5 minutes, one take, showing the real running product. (Final video is 2:10; the official rules state no required length and the task target was 2–3 minutes.)
 
-The plan below is kept for a re-recording. A public URL now exists: `https://vegetables-examinations-mit-browser.trycloudflare.com` (temporary tunnel from the build VM).
+The plan below is kept for a re-recording. A public URL now exists: `https://tunes-surgery-operated-thousands.trycloudflare.com` (temporary tunnel from the build VM).
 
 ## Start the server
 

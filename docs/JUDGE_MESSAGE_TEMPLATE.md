@@ -7,7 +7,7 @@ Hello judges,
 Thank you for reviewing ProofGrid. The app is gated, so please use the
 details below to open it.
 
-Live URL: https://vegetables-examinations-mit-browser.trycloudflare.com
+Live URL: https://tunes-surgery-operated-thousands.trycloudflare.com
 Access key: <PASTE THE KEY FROM .local-deploy/access-key.txt HERE>
 (Use it as the "X-ProofGrid-Key" header, or as HTTP Basic auth with
 user "proofgrid".)

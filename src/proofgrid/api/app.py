@@ -338,6 +338,36 @@ def list_evidence(workflow_id: str, db: Db) -> list[EvidenceOut]:
     return [EvidenceOut(id=e.id, task_id=e.task_id, kind=e.kind, ref_path=e.ref_path, content_hash=e.content_hash) for e in rows]
 
 
+@app.get("/workflows/{workflow_id}/report")
+def get_report(workflow_id: str, db: Db):
+    from fastapi.responses import PlainTextResponse
+
+    workflow = db.get(Workflow, workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    tasks = db.query(Task).filter_by(workflow_id=workflow_id).all()
+    lines = ["# ProofGrid release report", "", f"Workflow: {workflow.id}", f"Status: {workflow.status}", ""]
+    report = (workflow.result or {}).get("report") or {}
+    if report:
+        lines.append(f"Decision: {report.get('decision')}")
+        lines.append(f"Confidence: {report.get('confidence')}")
+        lines.append("")
+        for c in report.get("conditions", []):
+            lines.append(f"- {c}")
+        lines.append("")
+    lines.append("## Tasks")
+    for t in tasks:
+        lines.append(f"- {t.agent_name}: {t.status} (attempts {t.retry_count})")
+        if t.error:
+            lines.append(f"  error: {t.error}")
+    lines.append("")
+    lines.append("## Evidence")
+    evs = db.query(Evidence).filter_by(workflow_id=workflow_id).all()
+    for e in evs:
+        lines.append(f"- {e.kind}: {e.content_hash}")
+    return PlainTextResponse("\n".join(lines), media_type="text/markdown")
+
+
 @app.get("/workflows/{workflow_id}/events")
 def list_events(workflow_id: str, db: Db):
     workflow = db.get(Workflow, workflow_id)
