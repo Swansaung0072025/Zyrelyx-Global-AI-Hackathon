@@ -50,3 +50,7 @@ runs/
 logs/
 *.log
 .fresh-venv
+
+# Local deployment and video inspection workspace (never commit)
+.local-deploy/
+video-inspect/
