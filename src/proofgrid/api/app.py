@@ -39,8 +39,17 @@ from proofgrid.orchestration.engine import (
     WorkflowEngine,
 )
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-FRONTEND_DIR = BASE_DIR / "frontend"
+BASE_DIR = Path(__file__).resolve()
+# When running from source: src/proofgrid/api/app.py -> parents[3] = project root
+# When running from installed package: site-packages/proofgrid/api/app.py -> need to search upward
+candidate = BASE_DIR
+for _ in range(6):
+    if (candidate / "frontend" / "index.html").exists():
+        FRONTEND_DIR = candidate / "frontend"
+        break
+    candidate = candidate.parent
+else:
+    FRONTEND_DIR = BASE_DIR.parent.parent.parent / "frontend"
 
 app = FastAPI(title="ProofGrid", version="0.1.0")
 
