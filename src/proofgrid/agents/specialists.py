@@ -7,7 +7,7 @@ registry, and every result is evidence-linked.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from proofgrid.agents.base import Agent, AgentCompletion, AgentHandoff
 
@@ -15,8 +15,8 @@ from proofgrid.agents.base import Agent, AgentCompletion, AgentHandoff
 class RepoInspectorAgent(Agent):
     name = "repository_inspector"
     purpose = "Inventory an isolated project copy: files, sizes, types, key manifests."
-    tools = ["project_inspect", "read_file"]
-    success_conditions = [
+    tools: ClassVar[list[str]] = ["project_inspect", "read_file"]
+    success_conditions: ClassVar[list[str]] = [
         "project_inspect returned ok",
         "file inventory includes all project files",
     ]
@@ -48,8 +48,8 @@ class RepoInspectorAgent(Agent):
 class StaticAnalyzerAgent(Agent):
     name = "static_analyzer"
     purpose = "Compile-check every Python file and scan for hardcoded secrets."
-    tools = ["python_compile", "secret_scan"]
-    success_conditions = ["every .py file compiled or failure recorded", "secret scan completed"]
+    tools: ClassVar[list[str]] = ["python_compile", "secret_scan"]
+    success_conditions: ClassVar[list[str]] = ["every .py file compiled or failure recorded", "secret scan completed"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         project_path = handoff.input_data.get("project_path")
@@ -79,8 +79,8 @@ class StaticAnalyzerAgent(Agent):
 class TestExecutorAgent(Agent):
     name = "test_executor"
     purpose = "Run the project's real test suite and capture actual output."
-    tools = ["run_pytest"]
-    success_conditions = ["pytest executed", "pass/fail counts recorded from real output"]
+    tools: ClassVar[list[str]] = ["run_pytest"]
+    success_conditions: ClassVar[list[str]] = ["pytest executed", "pass/fail counts recorded from real output"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         project_path = handoff.input_data.get("project_path")
@@ -102,8 +102,8 @@ class TestExecutorAgent(Agent):
 class DependencyAuditorAgent(Agent):
     name = "dependency_auditor"
     purpose = "Deterministically audit imports vs installed packages and requirements.txt consistency."
-    tools = ["dependency_audit"]
-    success_conditions = ["dependency audit completed; missing packages listed"]
+    tools: ClassVar[list[str]] = ["dependency_audit"]
+    success_conditions: ClassVar[list[str]] = ["dependency audit completed; missing packages listed"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         project_path = handoff.input_data.get("project_path")
@@ -125,8 +125,8 @@ class DependencyAuditorAgent(Agent):
 class RemediationProposerAgent(Agent):
     name = "remediation_proposer"
     purpose = "Propose concrete remediations (file edits + unified diffs) for verified findings; never applies them."
-    tools = ["read_file", "generate_diff"]
-    success_conditions = ["at least one proposed remediation with a real diff, or explicit 'no changes needed'"]
+    tools: ClassVar[list[str]] = ["read_file", "generate_diff"]
+    success_conditions: ClassVar[list[str]] = ["at least one proposed remediation with a real diff, or explicit 'no changes needed'"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         project_path = handoff.input_data.get("project_path")
@@ -164,12 +164,11 @@ class RemediationProposerAgent(Agent):
 class IndependentVerifierAgent(Agent):
     name = "independent_verifier"
     purpose = "Independently re-run the checks behind each critical claim; generator is never its own validator."
-    tools = ["python_compile", "run_pytest", "dependency_audit", "secret_scan"]
-    success_conditions = ["every critical claim re-checked independently; verdict recorded as verified or rejected"]
+    tools: ClassVar[list[str]] = ["python_compile", "run_pytest", "dependency_audit", "secret_scan"]
+    success_conditions: ClassVar[list[str]] = ["every critical claim re-checked independently; verdict recorded as verified or rejected"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         project_path = handoff.input_data.get("project_path")
-        claims = handoff.input_data.get("claims", {})
         if not project_path:
             return AgentCompletion(status="failed", failure="missing project_path")
         verdicts: list[dict[str, Any]] = []
@@ -185,7 +184,6 @@ class IndependentVerifierAgent(Agent):
                     verdicts.append({"claim": f"{rel} compiles", "verdict": "rejected", "evidence": res.error or (res.data or {}).get("error")})
                 else:
                     verdicts.append({"claim": f"{rel} compiles", "verdict": "verified"})
-        tests = claims.get("tests", {})
         pytest_res = call_tool("run_pytest", project_path=project_path, timeout_seconds=180)
         pytest_data = pytest_res.data or {}
         tests_passed = pytest_data.get("failed", 0) == 0 and pytest_res.ok
@@ -214,8 +212,8 @@ class IndependentVerifierAgent(Agent):
 class ReleaseDecisionAgent(Agent):
     name = "release_decision"
     purpose = "Aggregate verified results into a machine-verifiable release decision."
-    tools = []
-    success_conditions = ["decision recorded with conditions and evidence references"]
+    tools: ClassVar[list[str]] = []
+    success_conditions: ClassVar[list[str]] = ["decision recorded with conditions and evidence references"]
 
     def run(self, handoff: AgentHandoff, call_tool) -> AgentCompletion:
         verification = handoff.input_data.get("verification", {})

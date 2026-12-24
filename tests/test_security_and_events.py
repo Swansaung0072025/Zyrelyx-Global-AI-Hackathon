@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 
 import proofgrid.orchestration.engine as engine_mod
 from proofgrid.api.app import app
-from proofgrid.db.models import Approval, Task, User, Workspace
+from proofgrid.db.models import Approval, Task
 from proofgrid.db.session import Base, get_engine, init_engine, session_local
 from proofgrid.orchestration.engine import OrchestrationError, WorkflowEngine
 
@@ -152,7 +152,7 @@ def test_approval_gate_blocks_then_resumes(monkeypatch):
     assert blocked.status == "blocked"
     engine.session.expire_all()
     assert engine.session.get(type(blocked), blocked.id).status == "blocked"  # persisted
-    pending = (
+    (
         engine.session.query(Approval)
         .filter_by(workflow_id=wf.id, action="release_publish", status="pending")
         .one()

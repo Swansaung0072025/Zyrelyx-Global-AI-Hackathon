@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import proofgrid.api.app as app_mod
 import proofgrid.orchestration.engine as engine_mod
 from proofgrid.api.app import app
-from proofgrid.db.session import Base, get_engine, init_engine, session_local
+from proofgrid.db.session import Base, init_engine, session_local
 from proofgrid.orchestration.engine import WorkflowEngine, WorkflowLimitError
 
 CLEAN = "evaluation/fixtures/clean_project"
@@ -94,6 +94,7 @@ def test_production_requires_access_key(tmp_path):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert proc.returncode != 0
     assert "PROOFGRID_ACCESS_KEY must be set" in proc.stderr
@@ -104,6 +105,7 @@ def test_production_requires_access_key(tmp_path):
         env=env,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert proc.returncode == 0, proc.stderr
 

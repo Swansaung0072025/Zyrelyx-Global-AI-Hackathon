@@ -18,7 +18,7 @@ from collections import deque
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -38,15 +38,10 @@ from proofgrid.api.schemas import (
     WorkspaceOut,
 )
 from proofgrid.core.config import config
-from proofgrid.db.session import create_all, get_engine, session_local, init_engine
-from proofgrid.db.models import Event, Project, Task, User, Workflow, Workspace, Approval, Evidence
+from proofgrid.db.models import Event, Evidence, Project, Task, User, Workflow, Workspace
+from proofgrid.db.session import create_all, init_engine, session_local
 from proofgrid.orchestration.engine import (
     OrchestrationError,
-    WORKFLOW_BLOCKED,
-    WORKFLOW_COMPLETED,
-    WORKFLOW_FAILED,
-    WORKFLOW_PENDING,
-    WORKFLOW_RUNNING,
     WorkflowEngine,
     WorkflowLimitError,
 )
@@ -112,7 +107,7 @@ async def access_gate(request: Request, call_next):
     return JSONResponse(
         status_code=401,
         content={"detail": "access key required"},
-        headers={"WWW-Authenticate": f'Basic realm="ProofGrid", charset="UTF-8"'},
+        headers={"WWW-Authenticate": 'Basic realm="ProofGrid", charset="UTF-8"'},
     )
 
 # ---------------- per-IP rate limit ----------------
@@ -400,7 +395,7 @@ _SAFE_ZIP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.zip")
 
 
 @app.post("/uploads")
-async def upload_archive(file: UploadFile = File(...)):
+async def upload_archive(file: Annotated[UploadFile, File()]):
     original = Path(file.filename or "").name
     if not _SAFE_ZIP_NAME.fullmatch(original):
         raise HTTPException(status_code=400, detail="only .zip archives with safe names are accepted")

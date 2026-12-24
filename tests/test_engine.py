@@ -3,10 +3,8 @@ import os
 import tempfile
 import uuid
 
-import pytest
-
 from proofgrid.db.models import Evidence, Task
-from proofgrid.db.session import init_engine, session_local, Base, get_engine
+from proofgrid.db.session import Base, get_engine, init_engine, session_local
 from proofgrid.orchestration.engine import WorkflowEngine
 
 PASS_DATA = "evaluation/fixtures/clean_project"
@@ -42,7 +40,7 @@ def _engine():
 
 def test_clean_project_releases():
     engine = _engine()
-    ws, proj, wf = _make_workflow(engine, PASS_DATA)
+    _, _, wf = _make_workflow(engine, PASS_DATA)
     result = engine.run_workflow(wf.id)
     assert result.status == "completed"
     report = result.result.get("report", {})
@@ -57,7 +55,7 @@ def test_clean_project_releases():
 
 def test_defective_project_blocked():
     engine = _engine()
-    ws, proj, wf = _make_workflow(engine, FAIL_DATA)
+    _, _, wf = _make_workflow(engine, FAIL_DATA)
     result = engine.run_workflow(wf.id)
     assert result.status == "completed", result.status
     report = result.result.get("report", {})

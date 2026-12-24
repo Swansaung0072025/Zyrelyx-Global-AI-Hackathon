@@ -49,7 +49,7 @@ jobs:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> $GITHUB_PATH
       - name: Check formatting
-        run: uvx ruff check src/ tests/ || true
+        run: uvx ruff check src/ tests/
 
   security:
     runs-on: ubuntu-latest

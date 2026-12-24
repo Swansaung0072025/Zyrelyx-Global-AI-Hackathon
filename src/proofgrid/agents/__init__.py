@@ -36,7 +36,7 @@ def describe_all() -> list[dict]:
     return [agent.describe() for agent in AGENTS.values()]
 
 
-__all__ = ["get", "names", "describe_all", "AGENTS"]
+__all__ = ["AGENTS", "describe_all", "get", "names"]
 
 
 # mypy-friendly module-level annotation (AGENTS assigned above)

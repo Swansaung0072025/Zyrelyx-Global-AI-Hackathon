@@ -8,20 +8,18 @@ every request; the database never relies on frontend filtering.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    DateTime,
     ForeignKey,
     Integer,
     String,
     Text,
 )
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.orm import relationship
 
 from proofgrid.db.session import Base
 
@@ -173,14 +171,14 @@ class Event(Base):
 
 # Re-exported Base for Alembic env.py
 __all__ = [
-    "User",
-    "Workspace",
+    "Approval",
+    "Base",
+    "Event",
+    "Evidence",
     "Project",
-    "Workflow",
     "Task",
     "ToolCall",
-    "Evidence",
-    "Approval",
-    "Event",
-    "Base",
+    "User",
+    "Workflow",
+    "Workspace",
 ]

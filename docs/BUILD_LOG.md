@@ -39,7 +39,7 @@
 - `PROOFGRID_MAX_WORKFLOWS` enforced: active = pending, running, blocked; extra creates raise `WorkflowLimitError` and return HTTP 429
 - `GET /workflows` history endpoint; UI workflow history list with View; one-click clean and defective demo buttons
 - Test DB isolation: autouse fixture with unique DB per test; stale WAL/SHM files removed (fixed replay of old rows)
-- CI lint step fixed: `uvx ruff check src/ tests/ || true` (previous `uv pip install ruff` failed with no venv)
+- CI lint step fixed: `uvx ruff check src/ tests/ || true` (previous `uv pip install ruff` failed with no venv; the `|| true` was removed later — see the Lint gate session)
 - Docs updated and `VIDEO_PLAN.md` rewritten (stale tunnel URL and Windows-only paths removed); screenshots refreshed
 - Verified: 36 tests pass, 10/10 eval scenarios pass, smoke test passes; gate 401/200 over HTTP with key set; browser one-click clean and defective demos, history and View work
 - CI green on Python 3.10–3.14, security, and lint for `bbe1700`; PR #1 merged into `main` on 2026-12-24
@@ -59,6 +59,13 @@
 - Added `PROOFGRID_TRUST_PROXY_HEADERS` (off by default; `render.yaml` sets `1` and uses the last `X-Forwarded-For` entry); `render.yaml` sets the limit to 120
 - Added 4 rate-limit tests (429 and `Retry-After`, per-IP isolation, runs before the gate, `0` disables, forwarded header trusted only when enabled); 40 tests pass
 - Docs updated: README, SECURITY, KNOWN_LIMITATIONS, TESTING, DEPLOYMENT, ARCHITECTURE, DEVPOST, JUDGE_CHEAT_SHEET, JUDGE_REVIEW, SUBMISSION_CHECKLIST, TASKS, .env.example
+
+## Dec 24 — Lint gate session
+
+- Removed `|| true` from the CI lint step: `.github/workflows/ci.yml` now runs `uvx ruff check src/ tests/` and fails the build on any finding
+- Fixed 91 ruff findings in `src/` and `tests/` with ruff 0.17.8: removed unused imports and variables, sorted imports and `__all__`, `ClassVar` annotations for class-level list/dict constants, explicit `check=False` on `subprocess.run`, `Annotated[UploadFile, File()]` for the upload parameter, collapsed one nested `if`
+- Verified locally: `ruff check src/ tests/` → All checks passed (0 findings); 40 tests pass; 10/10 eval scenarios pass; `smoke_test.py` passes
+- Docs updated: KNOWN_LIMITATIONS, TESTING, JUDGE_REVIEW, JUDGE_CHEAT_SHEET, SUBMISSION_CHECKLIST, TASKS, BUILD_LOG
 
 ## Remaining (per playbook schedule)
 

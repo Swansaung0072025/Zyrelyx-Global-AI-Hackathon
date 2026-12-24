@@ -49,6 +49,7 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 | `pytest tests` | 40 passed |
 | `evaluation/run_eval.py` | 10/10 scenarios passed |
 | `smoke_test.py` | all checks passed |
+| `ruff check src/ tests/` | All checks passed (0 findings; CI lint fails on any finding) |
 | Browser run | one-click clean → `release_ready` (7 tasks, 17 events); one-click defective → `blocked`; history and View work |
 | HTTP gate check | `/health` 200 open; other routes 401 without key; 200 with header or Basic auth |
 

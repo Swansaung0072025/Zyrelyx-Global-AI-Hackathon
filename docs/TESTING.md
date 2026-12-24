@@ -8,6 +8,7 @@ Run from the repository root:
 .venv/bin/python -m pytest tests -q -p no:warnings   # unit, integration, adversarial, security, access, limits
 .venv/bin/python evaluation/run_eval.py              # real scenarios -> evaluation/results.jsonl
 .venv/bin/python smoke_test.py                       # HTTP smoke test with TestClient
+.venv/bin/ruff check src/ tests/                     # lint (CI runs uvx ruff check src/ tests/ and fails on findings)
 ```
 
 On Windows use `.venv\Scripts\python.exe`.
@@ -39,6 +40,8 @@ Each test gets its own temporary SQLite database with a unique name (`tests/conf
 `evaluation/run_eval.py`: 10/10 scenarios passed (timings refreshed; see `evaluation/results.jsonl`).
 
 `smoke_test.py`: all checks passed.
+
+`ruff check src/ tests/` (ruff 0.17.8): `All checks passed!` (91 findings fixed on 2026-12-24).
 
 Browser check (2026-12-24, full browser, local server):
 - One-click clean demo → `release_ready`, 7 tasks, 17 events

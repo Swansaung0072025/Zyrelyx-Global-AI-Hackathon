@@ -35,7 +35,7 @@
 - `PROOFGRID_MAX_WORKFLOWS` not enforced → enforced in the engine; HTTP 429; tested.
 - No workflow history in UI → `GET /workflows` plus history list and View.
 - Demo required typing paths → one-click clean and defective demo buttons.
-- CI `lint` job failed because ruff was installed without a venv → now uses `uvx`.
+- CI `lint` job failed because ruff was installed without a venv → now uses `uvx`, and it fails on findings (`|| true` removed; 91 findings fixed; ruff 0.17.8 reports no findings locally).
 - No per-IP rate limit → in-memory per-IP limit before the access gate (`PROOFGRID_RATE_LIMIT_PER_MINUTE`, default 120/min, `/health` exempt, HTTP 429 with `Retry-After`); 4 new tests.
 - Test DB isolation depended on `id(function)` and left WAL files → unique DB per test via autouse fixture, stale WAL/SHM removed.
 

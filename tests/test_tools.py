@@ -1,13 +1,10 @@
-import os
-import tempfile
 from pathlib import Path
+
 from proofgrid.tools.builtin import (
-    ProjectInspectTool,
-    ReadFileTool,
+    ArchiveSafetyTool,
+    DiffTool,
     PythonCompileTool,
     SecretScanTool,
-    DiffTool,
-    ArchiveSafetyTool,
 )
 
 

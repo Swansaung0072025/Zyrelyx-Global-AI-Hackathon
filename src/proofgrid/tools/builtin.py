@@ -12,12 +12,11 @@ import difflib
 import importlib.metadata
 import py_compile
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any
-
-import sys
+from typing import Any, ClassVar
 
 from proofgrid.core.config import config
 from proofgrid.tools.registry import Tool, ToolResult
@@ -59,7 +58,7 @@ def _safe_file_path(project_path: str, rel_path: str) -> Path:
 class ProjectInspectTool(Tool):
     name = "project_inspect"
     description = "List files in an isolated project copy with sizes and types (read-only)."
-    input_schema = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
+    input_schema: ClassVar[dict[str, Any]] = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
     read_only = True
 
     def execute(self, project_path: str) -> ToolResult:
@@ -101,7 +100,7 @@ class ProjectInspectTool(Tool):
 class ReadFileTool(Tool):
     name = "read_file"
     description = "Read a bounded slice of a project file (read-only)."
-    input_schema = {
+    input_schema: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "project_path": {"type": "string"},
@@ -136,7 +135,7 @@ class ReadFileTool(Tool):
 class PythonCompileTool(Tool):
     name = "python_compile"
     description = "Compile-check Python files without executing them (read-only, deterministic)."
-    input_schema = {
+    input_schema: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {"project_path": {"type": "string"}, "rel_path": {"type": "string"}},
         "required": ["project_path", "rel_path"],
@@ -163,7 +162,7 @@ class PythonCompileTool(Tool):
 class PytestTool(Tool):
     name = "run_pytest"
     description = "Run pytest against the isolated project copy and return real results (read-only)."
-    input_schema = {
+    input_schema: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "project_path": {"type": "string"},
@@ -183,6 +182,7 @@ class PytestTool(Tool):
                 capture_output=True,
                 text=True,
                 timeout=timeout_seconds,
+                check=False,
             )
         except subprocess.TimeoutExpired as exc:
             return ToolResult(
@@ -228,7 +228,7 @@ class PytestTool(Tool):
 class DependencyAuditTool(Tool):
     name = "dependency_audit"
     description = "Audit project dependencies deterministically: imports vs. installed packages, requirements.txt consistency (read-only)."
-    input_schema = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
+    input_schema: ClassVar[dict[str, Any]] = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
     read_only = True
 
     def execute(self, project_path: str) -> ToolResult:
@@ -296,7 +296,7 @@ class DependencyAuditTool(Tool):
 class SecretScanTool(Tool):
     name = "secret_scan"
     description = "Scan project text files for hardcoded secret-like patterns (read-only, deterministic)."
-    input_schema = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
+    input_schema: ClassVar[dict[str, Any]] = {"type": "object", "properties": {"project_path": {"type": "string"}}, "required": ["project_path"]}
     read_only = True
 
     def execute(self, project_path: str) -> ToolResult:
@@ -343,7 +343,7 @@ class SecretScanTool(Tool):
 class DiffTool(Tool):
     name = "generate_diff"
     description = "Produce a unified diff between original and proposed file contents (deterministic)."
-    input_schema = {
+    input_schema: ClassVar[dict[str, Any]] = {
         "type": "object",
         "properties": {
             "project_path": {"type": "string"},
@@ -377,7 +377,7 @@ class DiffTool(Tool):
 class ArchiveSafetyTool(Tool):
     name = "archive_safety_check"
     description = "Inspect an uploaded archive for zip bombs and path traversal before extraction (read-only)."
-    input_schema = {"type": "object", "properties": {"archive_path": {"type": "string"}}, "required": ["archive_path"]}
+    input_schema: ClassVar[dict[str, Any]] = {"type": "object", "properties": {"archive_path": {"type": "string"}}, "required": ["archive_path"]}
     read_only = True
 
     def execute(self, archive_path: str) -> ToolResult:
@@ -407,15 +407,15 @@ class ArchiveSafetyTool(Tool):
 
 
 __all__ = [
-    "ProjectInspectTool",
-    "ReadFileTool",
-    "PythonCompileTool",
-    "PytestTool",
-    "DependencyAuditTool",
-    "SecretScanTool",
-    "DiffTool",
-    "ArchiveSafetyTool",
     "SAFE_EXTENSIONS",
     "SECRET_PATTERNS",
+    "ArchiveSafetyTool",
+    "DependencyAuditTool",
+    "DiffTool",
+    "ProjectInspectTool",
+    "PytestTool",
+    "PythonCompileTool",
+    "ReadFileTool",
+    "SecretScanTool",
     "_safe_file_path",
 ]

@@ -14,14 +14,14 @@ Responsibilities:
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import uuid
 import zipfile
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -35,13 +35,11 @@ from proofgrid.db.models import (
     Evidence,
     Project,
     Task,
-    ToolCall,
     User,
     Workflow,
     Workspace,
-    Base,
 )
-from proofgrid.db.session import get_session, init_engine
+from proofgrid.db.session import get_session
 from proofgrid.tools.builtin import ArchiveSafetyTool
 from proofgrid.tools.registry import Registry
 
@@ -97,8 +95,8 @@ class WorkflowEngine:
             ArchiveSafetyTool,
             DependencyAuditTool,
             DiffTool,
-            PytestTool,
             ProjectInspectTool,
+            PytestTool,
             PythonCompileTool,
             ReadFileTool,
             SecretScanTool,
@@ -292,7 +290,6 @@ class WorkflowEngine:
 
     def _topological_order(self, workflow: Workflow) -> list[str]:
         tasks = self.session.query(Task).filter_by(workflow_id=workflow.id).all()
-        by_id = {t.id: t for t in tasks}
         deps = {t.id: list((t.input or {}).get("depends_on", [])) for t in tasks}
         in_degree = {t.id: len(deps[t.id]) for t in tasks}
         ready = deque([t.id for t in tasks if in_degree[t.id] == 0])
@@ -444,7 +441,6 @@ class WorkflowEngine:
                                               {"action": "release_publish"})
                         break
                     else:
-                        from datetime import datetime, timezone
                         approval = Approval(
                             workflow_id=workflow.id, action="release_publish", status="pending",
                             requested_by="orchestrator", decided_by=None, decided_at=None,
@@ -535,7 +531,6 @@ class WorkflowEngine:
         return project.source_path if project else ""
 
     def _fail_task(self, task: Task, failure: str, next_action: str | None = None) -> Any:
-        from proofgrid.agents.base import AgentCompletion
 
         return AgentCompletion(
             status=TASK_STATUS_FAILED,

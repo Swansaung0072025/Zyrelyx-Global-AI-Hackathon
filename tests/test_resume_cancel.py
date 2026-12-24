@@ -2,14 +2,12 @@ import os
 import tempfile
 import uuid
 
-from proofgrid.db.session import init_engine, session_local, Base, get_engine
-from proofgrid.db.models import User, Workspace, Project, Task, Workflow, Approval
+from proofgrid.db.models import Project, User, Workflow, Workspace
+from proofgrid.db.session import Base, get_engine, init_engine, session_local
 from proofgrid.orchestration.engine import (
-    WorkflowEngine,
-    WORKFLOW_COMPLETED,
     WORKFLOW_CANCELLED,
-    WORKFLOW_BLOCKED,
-    TASK_STATUS_AWAITING_APPROVAL,
+    WORKFLOW_COMPLETED,
+    WorkflowEngine,
 )
 
 
@@ -102,7 +100,7 @@ def test_workflow_status_transitions():
     assert wf_obj.status == "pending"
 
     # After run: completed
-    result = engine.run_workflow(wf.id)
+    engine.run_workflow(wf.id)
     wf_obj = s.get(Workflow, wf.id)
     assert wf_obj.status == WORKFLOW_COMPLETED
     assert wf_obj.result is not None

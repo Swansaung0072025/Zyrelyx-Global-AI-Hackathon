@@ -1,9 +1,6 @@
-import os
-import tempfile
 import zipfile
 
-from pathlib import Path
-from proofgrid.tools.builtin import ArchiveSafetyTool, SecretScanTool, PythonCompileTool
+from proofgrid.tools.builtin import ArchiveSafetyTool, PythonCompileTool, SecretScanTool
 
 
 def test_prompt_injection_ignored(tmp_path):

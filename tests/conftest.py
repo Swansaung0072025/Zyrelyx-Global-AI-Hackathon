@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, "src")
 
-from proofgrid.db.session import init_engine, session_local, Base, get_engine
+from proofgrid.db.session import Base, get_engine, init_engine, session_local
 from proofgrid.orchestration.engine import WorkflowEngine
 
 
