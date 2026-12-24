@@ -49,9 +49,9 @@ Limits of the gate:
 
 1. Set `APP_ENV=production` and `PROOFGRID_ACCESS_KEY` to a long random value, for example with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Save it as a hosting secret, not in a file in the repo.
 2. Set `PROOFGRID_DEMO_MODE=0` if a human must approve release publish. In demo mode the approval is logged as auto-approved.
-3. Use a persistent disk for `data/` (SQLite file, evidence, runs) and one worker process. The engine is single-process and synchronous.
+3. Use a persistent disk for `PROOFGRID_DATA_DIR` (SQLite file, uploads, evidence, runs) and one instance/worker process. The engine is single-process and synchronous. `render.yaml` sets this up with `/var/data`.
 4. Give the key only to judges and keep the repository free of it. Share the URL and key through the Devpost page or a private channel.
-5. Run `PROOFGRID_ACCESS_KEY=<key> .venv/bin/python smoke_test.py` locally (it sends the header), then check the public URL: `curl -i https://<host>/health` → 200 and `curl -i https://<host>/workspaces` → 401.
+5. Run `PROOFGRID_ACCESS_KEY=<key> .venv/bin/python smoke_test.py` locally (it sends the header), then run `PUBLIC_URL=https://<host> PROOFGRID_ACCESS_KEY=<key> .venv/bin/python public_smoke_test.py` against the public URL. See `docs/DEPLOYMENT.md` for the full public smoke-test steps.
 
 The Freebuff preview is private to the signed-in owner and is not a public deployment.
 

@@ -117,7 +117,7 @@ class WorkflowEngine:
 
     @staticmethod
     def _runs_dir() -> Path:
-        return Path("data") / "runs"
+        return config.data_path("runs")
 
     def _emit(self, workflow_id: str, type: str, payload: dict[str, Any] | None = None) -> None:
         """Record an execution event in the JSONL log and the database."""
@@ -566,7 +566,7 @@ class WorkflowEngine:
         self._emit(workflow.id, "approval.recorded", {"action": action, "status": approval.status})
 
     def _persist_evidence(self, workflow: Workflow, task: Task, completion: Any) -> None:
-        evidence_dir = Path("data") / "evidence" / workflow.id / task.id
+        evidence_dir = config.data_path("evidence") / workflow.id / task.id
         evidence_dir.mkdir(parents=True, exist_ok=True)
         records = []
         ev = completion.evidence or {}

@@ -24,9 +24,10 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 - [x] Docs corrected to match the code (`VIDEO_PLAN.md` rewritten; stale tunnel URL removed)
 - [x] CI lint step fixed (`uvx ruff check`, no venv install error); CI green on Python 3.10–3.14, security, lint
 - [x] PR #1 merged into `main` (2026-12-24, `main` at `bbe1700`)
+- [x] Render Blueprint (`render.yaml`: production env, `/var/data` disk, generated key), configurable `PROOFGRID_DATA_DIR`, `public_smoke_test.py`, and exact steps in `docs/DEPLOYMENT.md`
 
 ## Not done (manual or external)
-- [ ] Public deployment (needs hosting account). Preview is private to the signed-in owner. Netlify URL returned 404 on 2026-12-24.
+- [ ] Public deployment (config ready; needs Render account). Preview is private to the signed-in owner. Netlify URL returned 404 on 2026-12-24.
 - [ ] Walkthrough video: file exists, not re-recorded or watched, not uploaded
 - [ ] Devpost submission
 - [ ] Eligibility and team confirmation

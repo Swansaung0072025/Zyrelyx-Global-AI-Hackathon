@@ -45,6 +45,14 @@
 - CI green on Python 3.10–3.14, security, and lint for `bbe1700`; PR #1 merged into `main` on 2026-12-24
 - Not done: public hosting (no hosting token; Netlify URL returned 404), video re-record/upload, Devpost submission, eligibility confirmation
 
+## Dec 24 — Deployment config session
+
+- Added `render.yaml`: Render Blueprint with Python 3.12.3, `APP_ENV=production`, `PROOFGRID_DEMO_MODE=0`, generated `PROOFGRID_ACCESS_KEY`, `/var/data` persistent disk, `PROOFGRID_DATA_DIR=/var/data`, and `/health` health check
+- Added `PROOFGRID_DATA_DIR` config so uploads, run copies and evidence live on the persistent disk; default stays `data`
+- Added `public_smoke_test.py`: remote HTTP check for health, gate, catalogs, clean/defective fixtures, approval, history, events and evidence SHA-256
+- Added `docs/DEPLOYMENT.md` with Blueprint steps, exact public smoke-test commands, curl checks and a restart check for disk persistence
+- Verified locally against a production-settings server; not deployed to Render (no account in VM)
+
 ## Remaining (per playbook schedule)
 
 - Dec 22–27: security hardening, frontend polish, adversarial suite, evaluation fixtures (results.jsonl)

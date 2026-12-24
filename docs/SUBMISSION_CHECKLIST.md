@@ -15,13 +15,14 @@ State as of 2026-12-24. Only boxes backed by a real check are ticked.
 - [x] Docs corrected to match the code: README, ARCHITECTURE, SECURITY, TESTING, KNOWN_LIMITATIONS, JUDGE_REVIEW, DEVPOST, VIDEO_PLAN, JUDGE_CHEAT_SHEET, benchmarks
 - [x] Third-party notices present (`docs/THIRD_PARTY_NOTICES.md`)
 - [x] Screenshots refreshed: `docs/screenshot-home.png`, `docs/screenshot-workflow.png` (2026-12-24, current UI)
+- [x] Render deployment config (`render.yaml`: production env vars, 1 GB persistent disk at `/var/data`, `/health` check, generated access key) and `public_smoke_test.py` with exact steps in `docs/DEPLOYMENT.md`
 - [x] Submission copy: `docs/DEVPOST.md`
 - [x] Repo secret grep: only intentional test fixtures
 - [x] PR #1 merged into `main` on 2026-12-24 (`main` at `bbe1700`); CI passed for tests on Python 3.10–3.14, security, and lint
 
 ## Not done (manual or external)
 
-- [ ] **Public URL.** Needs a hosting account (Render, Railway, Fly, etc.) with a Python runtime. No hosting token exists in this VM. The Freebuff preview is private to the signed-in owner; the old trycloudflare URL is expired; `https://zyrelyx-global-ai-hackathon.netlify.app` returned 404 on 2026-12-24. When deployed: set `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, a persistent disk for `data/`; run `smoke_test.py` with the key locally and check `/health` → 200 and `/workspaces` → 401 on the public URL; add the URL and key to `docs/DEVPOST.md`.
+- [ ] **Public URL.** `render.yaml` and `public_smoke_test.py` are ready (see `docs/DEPLOYMENT.md`), but the deploy was not run because no Render account or token exists in this VM. The Freebuff preview is private to the signed-in owner; the old trycloudflare URL is expired. After you create the Render Blueprint: run the public smoke test, repeat it after a restart to confirm the disk, then put the URL in `docs/DEVPOST.md` and give the key to judges privately.
 - [ ] **Walkthrough video.** `proofgrid-walkthrough.mp4` exists in the repo but was not watched or re-recorded (no ffmpeg/recorder in this VM) and is not on YouTube. Use `docs/VIDEO_PLAN.md`; upload the new recording and put the link in `docs/DEVPOST.md`.
 - [ ] **Devpost submission.** Not created or published.
 - [ ] **Eligibility and team confirmation.** Student status, legal age, team members — only the human can confirm.

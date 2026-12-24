@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 
 def _env(name: str, default: str) -> str:
@@ -26,6 +27,10 @@ class Config:
     app_debug: bool = _flag("APP_DEBUG", True)
 
     database_url: str = _env("DATABASE_URL", "sqlite:///./data/proofgrid.sqlite")
+
+    # Directory for uploads, run copies and evidence files. Point this at a
+    # persistent disk in production (for example /var/data on Render).
+    data_dir: str = _env("PROOFGRID_DATA_DIR", "data")
 
     demo_mode: bool = _flag("PROOFGRID_DEMO_MODE", True)
     max_retries: int = int(_env("PROOFGRID_MAX_RETRIES", "3"))
@@ -56,6 +61,9 @@ class Config:
     nvidia_nim_base_url: str | None = _env("NVIDIA_NIM_BASE_URL", "") or None
     nvidia_nim_api_key: str | None = _env("NVIDIA_NIM_API_KEY", "") or None
     proofgrid_model: str = _env("PROOFGRID_MODEL", "")
+
+    def data_path(self, *parts: str) -> Path:
+        return Path(self.data_dir).joinpath(*parts)
 
     def model_configured(self) -> bool:
         return self.model_provider != "none" and bool(

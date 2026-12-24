@@ -14,6 +14,8 @@ On Windows use `.venv\Scripts\python.exe`.
 
 If `PROOFGRID_ACCESS_KEY` is set in the environment, `smoke_test.py` sends it as `X-ProofGrid-Key` and adds two gate checks: a request without the key and a request with a wrong key must both return 401.
 
+`smoke_test.py` uses the in-process `TestClient`. To test a deployed server over HTTP, use `public_smoke_test.py` with `PUBLIC_URL` and `PROOFGRID_ACCESS_KEY` set; see `docs/DEPLOYMENT.md` for the exact steps.
+
 ## Test files
 
 | File | Tests | Covers |

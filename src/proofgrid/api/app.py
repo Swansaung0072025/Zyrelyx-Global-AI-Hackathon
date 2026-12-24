@@ -331,7 +331,7 @@ def list_tools():
     return engine.registry.describe()
 
 
-UPLOAD_DIR = Path("data") / "uploads"
+UPLOAD_DIR = config.data_path("uploads")
 _SAFE_ZIP_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.zip")
 
 

@@ -11,7 +11,7 @@ Built for the Zyrelyx Global AI Hackathon 2026 (build window Dec 1–31, 2026; d
 - **Working vertical slice**, verified in this build environment: 36 tests pass, 10/10 evaluation scenarios pass, smoke test passes, and the UI flow (one-click clean and defective demos, workflow history, evidence, events) was run in a real browser.
 - **Shared-key access gate.** Set `PROOFGRID_ACCESS_KEY` to require HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`. With `APP_ENV=production`, the app refuses to start without a key. There are still no per-user accounts (see Security).
 - **Active workflow limit.** `PROOFGRID_MAX_WORKFLOWS` (default 5) caps active workflows (pending, running, blocked). Extra creates return HTTP 429.
-- **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step).
+- **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step). A ready-to-use Render Blueprint (`render.yaml`) and a public URL smoke test (`public_smoke_test.py`) are in the repository; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Quick Start
 
@@ -39,6 +39,10 @@ On Windows use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
 By default, project intake accepts only paths under `evaluation/fixtures` and `data/uploads` (plus uploaded `.zip` files). Set `PROOFGRID_ALLOWED_SOURCE_ROOTS` to add your own project folders.
 
 For a public URL, set `PROOFGRID_ACCESS_KEY` to a long random value and `APP_ENV=production`. Judges then use HTTP Basic auth: user `proofgrid`, password = the key. API clients can send `X-ProofGrid-Key: <key>` instead. Locally, leave the key empty to turn the gate off. The home page has two one-click demo buttons (clean fixture → `release_ready`, defective fixture → `blocked`) and a workflow history list.
+
+## Deploy
+
+The repository includes `render.yaml` for Render. It creates one Python web service with a 1 GB persistent disk at `/var/data`, production settings, a generated access key, and `/health` as the health check. Deploy steps and exact public smoke-test commands are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The deploy itself needs your Render account and was not run in this build VM.
 
 ## What ProofGrid Does
 
@@ -105,6 +109,7 @@ Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 | [docs/TESTING.md](docs/TESTING.md) | How to run tests and the evaluation harness |
 | [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | External and reused-component disclosures |
 | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) | Honest limits of this build |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Render Blueprint and public URL smoke test |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Key design decisions |
 | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) | Build timeline |
 | [docs/PRODUCT_SELECTION.md](docs/PRODUCT_SELECTION.md) | Product decision matrix |
