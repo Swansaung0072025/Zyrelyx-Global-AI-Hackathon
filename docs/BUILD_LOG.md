@@ -79,6 +79,12 @@
 - Checked the official Zyrelyx Global AI Hackathon Devpost page and rules: students only and above legal age of majority, all countries except standard exceptions; solo or teams up to 4; window Dec 1–31, 2026; deliverable is a working agent app deployed to a live or inspectable environment, source or architecture docs, a technical demo video and a write-up; no video length stated; third-party components must be credited; judging weights 35/25/25/15.
 - Tunnel limit: the quick tunnel is tied to the VM process and dies if the VM stops. Durable hosting still needs the participant's Render account and a paid disk plan (`render.yaml`). Devpost submission, private key delivery, YouTube upload and eligibility/team confirmation need the participant.
 
+## Dec 24 — Cloudflare hosting check
+
+- Installed the Cloudflare CLI `cf` 1.4.0 (`npm install -g --prefix "$HOME/.local" cf`) and the user completed OAuth login. Also installed the 25 official Cloudflare skills under `~/.agents/skills` and saved a `cloudflare` skill to the user's Freebuff account skills. `cf auth whoami`: account `3545bd0d0fa21c7aada9af457e9c6201` (saungnyanswan@gmail.com), token valid.
+- Checked whether Cloudflare can give a durable public URL: `cf zones list` shows 0 zones (no domain), so a named tunnel has no public hostname to route; `cf tunnels list` is empty; `cf accounts subscriptions get` and `cf accounts entitlements get` are empty (free plan); `cf containers usage` returns 401 (Containers requires the Workers Paid plan), and Containers disk is ephemeral so SQLite would not persist; Python Workers cannot run pytest subprocesses or a persistent SQLite file. The VM has no init or cron (PID 1 is `sleep infinity`), so no process auto-starts after a VM restart.
+- Result: no Cloudflare setup was done; nothing on Cloudflare can host this app durably right now. The Cloudflare quick tunnel stays the live URL and the Render Blueprint stays the durable-hosting path. Findings recorded in DEPLOYMENT, KNOWN_LIMITATIONS, DEVPOST and TASKS.
+
 ## Remaining (per playbook schedule)
 
 - Dec 28: durable deploy on Render (optional; needs participant account) + production smoke test

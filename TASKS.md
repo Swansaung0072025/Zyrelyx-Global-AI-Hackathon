@@ -34,7 +34,7 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 ## Not done (manual or external)
 - [ ] Submit on Devpost (needs the participant's account and explicit authorization); copy is ready in `docs/DEVPOST.md`
 - [ ] Send the shared access key to judges privately (key is at `.local-deploy/access-key.txt` on the build VM, not in the repo)
-- [ ] Durable hosting for the judging window: the quick tunnel dies if the VM stops; Render Blueprint (`render.yaml`) needs the participant's account and a paid disk plan
+- [ ] Durable hosting for the judging window: the quick tunnel dies if the VM stops; Render Blueprint (`render.yaml`) needs the participant's account and a paid disk plan. Cloudflare checked 2026-12-24: no zone on the account (no named-tunnel hostname), Containers need a paid plan and have ephemeral disk
 - [ ] YouTube upload of the verified video (needs the participant's account); the file is in the repo
 - [ ] Confirm eligibility and team (student, above legal age of majority, country, solo or team up to 4)
 - [ ] Optional: per-user accounts, container sandbox, GitHub/CI integration, model provider integration
