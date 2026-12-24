@@ -66,6 +66,7 @@
 - Fixed 91 ruff findings in `src/` and `tests/` with ruff 0.17.8: removed unused imports and variables, sorted imports and `__all__`, `ClassVar` annotations for class-level list/dict constants, explicit `check=False` on `subprocess.run`, `Annotated[UploadFile, File()]` for the upload parameter, collapsed one nested `if`
 - Verified locally: `ruff check src/ tests/` → All checks passed (0 findings); 40 tests pass; 10/10 eval scenarios pass; `smoke_test.py` passes
 - Docs updated: KNOWN_LIMITATIONS, TESTING, JUDGE_REVIEW, JUDGE_CHEAT_SHEET, SUBMISSION_CHECKLIST, TASKS, BUILD_LOG
+- Committed as `2c7f8aa` and pushed to `main`; GitHub Actions run 51495507318 passed lint, security, and tests on Python 3.10–3.14 (2026-12-24)
 
 ## Remaining (per playbook schedule)
 

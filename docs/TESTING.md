@@ -41,7 +41,7 @@ Each test gets its own temporary SQLite database with a unique name (`tests/conf
 
 `smoke_test.py`: all checks passed.
 
-`ruff check src/ tests/` (ruff 0.17.8): `All checks passed!` (91 findings fixed on 2026-12-24).
+`ruff check src/ tests/` (ruff 0.17.8): `All checks passed!` (91 findings fixed on 2026-12-24; CI run 51495507318 on commit `2c7f8aa` passed the lint job).
 
 Browser check (2026-12-24, full browser, local server):
 - One-click clean demo → `release_ready`, 7 tasks, 17 events

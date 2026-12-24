@@ -84,6 +84,7 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 - Smoke test: all checks passed
 - HTTP check with gate on: `/health` 200 open; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
 - Browser check: one-click clean demo → `release_ready` (7 tasks, 17 events); one-click defective demo → `blocked` (7 tasks); history list showed both runs and View reopened a past run
+- CI (GitHub Actions run 51495507318, commit `2c7f8aa`): lint with `uvx ruff check src/ tests/`, security grep, and tests on Python 3.10–3.14 all passed
 
 ## Known limitations (state these honestly)
 

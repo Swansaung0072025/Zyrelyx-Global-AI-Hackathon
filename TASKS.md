@@ -23,7 +23,7 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 - [x] 40 pytest tests pass; 10/10 evaluation scenarios pass; smoke test passes
 - [x] HTTP end-to-end verified with gate on and off; browser run verified with refreshed screenshots
 - [x] Docs corrected to match the code (`VIDEO_PLAN.md` rewritten; stale tunnel URL removed)
-- [x] CI lint gate active (`uvx ruff check src/ tests/`, no `|| true`); 91 findings fixed, 0 findings on ruff 0.17.8; CI green on Python 3.10–3.14, security, lint for earlier commits
+- [x] CI lint gate active (`uvx ruff check src/ tests/`, no `|| true`); 91 findings fixed, 0 findings on ruff 0.17.8; pushed as `2c7f8aa` and CI run 51495507318 passed lint, security, and tests on Python 3.10–3.14
 - [x] PR #1 merged into `main` (2026-12-24, `main` at `bbe1700`)
 - [x] Render Blueprint (`render.yaml`: production env, `/var/data` disk, generated key), configurable `PROOFGRID_DATA_DIR`, `public_smoke_test.py`, and exact steps in `docs/DEPLOYMENT.md`
 

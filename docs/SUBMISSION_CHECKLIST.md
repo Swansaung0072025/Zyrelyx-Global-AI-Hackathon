@@ -20,7 +20,7 @@ State as of 2026-12-24. Only boxes backed by a real check are ticked.
 - [x] Submission copy: `docs/DEVPOST.md`
 - [x] Repo secret grep: only intentional test fixtures
 - [x] PR #1 merged into `main` on 2026-12-24 (`main` at `bbe1700`); CI passed for tests on Python 3.10–3.14, security, and lint
-- [x] CI lint gate: `uvx ruff check src/ tests/` runs without `|| true`, so a finding fails the build; 91 findings fixed, ruff 0.17.8 reports `All checks passed!` locally (2026-12-24)
+- [x] CI lint gate: `uvx ruff check src/ tests/` runs without `|| true`, so a finding fails the build; 91 findings fixed, ruff 0.17.8 reports `All checks passed!` locally; pushed as `2c7f8aa` and GitHub Actions run 51495507318 passed lint, security, and tests on Python 3.10–3.14 (2026-12-24)
 
 ## Not done (manual or external)
 
