@@ -91,7 +91,7 @@ Structured JSONL events (workflow.created, task.started, task.finished, approval
 
 ### Layer H — Persistence and deployment
 
-Single-file SQLite database; zero external services; runs offline. Dependencies are declared in `pyproject.toml` (no lockfile). `alembic` migrations are versioned. Config via environment variables only (`.env.example` template; no secrets committed). For a public URL: `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, a persistent disk for `data/`, one worker. No public deployment exists yet.
+Single-file SQLite database; zero external services; runs offline. Dependencies are declared in `pyproject.toml` (no lockfile). `alembic` migrations are versioned. Config via environment variables only (`.env.example` template; no secrets committed). For a public URL: `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, a persistent disk for `data/`, one worker. A temporary public URL runs through a Cloudflare quick tunnel from the build VM; `render.yaml` is the durable Render Blueprint.
 
 ## Mermaid diagram
 

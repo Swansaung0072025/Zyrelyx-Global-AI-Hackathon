@@ -68,10 +68,20 @@
 - Docs updated: KNOWN_LIMITATIONS, TESTING, JUDGE_REVIEW, JUDGE_CHEAT_SHEET, SUBMISSION_CHECKLIST, TASKS, BUILD_LOG
 - Committed as `2c7f8aa` and pushed to `main`; GitHub Actions run 51495507318 passed lint, security, and tests on Python 3.10–3.14 (2026-12-24)
 
+## Dec 24 — Public deploy and video rebuild session
+
+- Inspected `proofgrid-walkthrough.mp4` by extracting 36 frames (ffmpeg via imageio-ffmpeg): the whole 2:58 showed a different product — a Windows desktop app called "Buddy agent harness for Ple" (Kagi widget, Docker install, Kanban), not ProofGrid. No audio stream. The file was wrong and was removed.
+- Recorded `proofgrid-walkthrough-final.mp4` from the real app on `127.0.0.1:8138` (`PROOFGRID_DEMO_MODE=0`, fresh DB) with Playwright headless Chromium at 1920x1080, with an on-screen cursor and burned-in caption bar. Flow: intro → clean demo → checks passed / awaiting approval → evidence SHA-256 list → event timeline → Approve → report `release_ready` → defective demo → report `blocked` with conditions → history → View reopened the approved run → outro.
+- Converted VP9 to H.264/yuv420p + silent AAC, faststart: 2:10.64, 1920x1080, 25 fps, 5.7 MB. Decoded and inspected contact sheets of the final file; content matches the current UI.
+- Public URL: started the app with production settings (`APP_ENV=production`, `PROOFGRID_DEMO_MODE=0`, access gate on, data dir `.local-deploy/data`) on `127.0.0.1:8137` and exposed it with a Cloudflare quick tunnel: `https://vegetables-examinations-mit-browser.trycloudflare.com`. No hosting account was needed; no money spent.
+- Verified the public URL: `/health` 200 without key; `/workspaces` 401 without key, 200 with `X-ProofGrid-Key`, `/` 200 with Basic auth (codes 200, 401, 200, 200); `public_smoke_test.py` passed all 8 check groups (clean workflow held at the approval gate then completed `release_ready`, defective workflow `blocked`, history, evidence SHA-256 match); `/health` JSON loaded in the Freebuff cloud browser, external to the VM. Clean run `9d1c319cea284a4bb16fec246f7e6f2a`, defective run `5e5beb62fa1f487ca9ec61d55e75020c`.
+- Access key generated locally and kept in `.local-deploy/access-key.txt` (gitignored, chmod 600); never committed and not printed in the report.
+- Checked the official Zyrelyx Global AI Hackathon Devpost page and rules: students only and above legal age of majority, all countries except standard exceptions; solo or teams up to 4; window Dec 1–31, 2026; deliverable is a working agent app deployed to a live or inspectable environment, source or architecture docs, a technical demo video and a write-up; no video length stated; third-party components must be credited; judging weights 35/25/25/15.
+- Tunnel limit: the quick tunnel is tied to the VM process and dies if the VM stops. Durable hosting still needs the participant's Render account and a paid disk plan (`render.yaml`). Devpost submission, private key delivery, YouTube upload and eligibility/team confirmation need the participant.
+
 ## Remaining (per playbook schedule)
 
-- Dec 22–27: security hardening, frontend polish, adversarial suite, evaluation fixtures (results.jsonl)
-- Dec 28: deployment + production smoke test
+- Dec 28: durable deploy on Render (optional; needs participant account) + production smoke test
 - Dec 29: full test suite, judge-style self-review, fixes
 - Dec 30: docs freeze, screenshots, Devpost copy, walkthrough video
-- Dec 31: clean-install verification, final smoke test, submission before 21:45 MMT
+- Dec 31: clean-install verification, final smoke test, Devpost submission before 21:45 MMT (participant)

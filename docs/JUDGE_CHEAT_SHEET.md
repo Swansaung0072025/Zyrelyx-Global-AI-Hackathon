@@ -52,17 +52,19 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 | `ruff check src/ tests/` | All checks passed (0 findings; CI lint fails on any finding) |
 | Browser run | one-click clean → `release_ready` (7 tasks, 17 events); one-click defective → `blocked`; history and View work |
 | HTTP gate check | `/health` 200 open; other routes 401 without key; 200 with header or Basic auth |
+| Public URL (2026-12-24) | `public_smoke_test.py` passed all 8 groups against `https://vegetables-examinations-mit-browser.trycloudflare.com`; codes 200/401/200/200; `/health` loaded in the Freebuff cloud browser outside the VM |
+| Walkthrough video (2026-12-24) | `proofgrid-walkthrough-final.mp4` (2:10, 1920x1080, H.264), recorded from the running app, decoded and frame-inspected |
 
 ## Honest limitations
 
 - One shared key, not accounts; no per-user ownership checks. The per-IP rate limit is in memory and not per user.
 - No container sandbox; submitted code runs pytest as a subprocess on the host VM.
 - No LLM wired in; checks are deterministic.
-- No public URL yet; video file exists but was not re-recorded or uploaded.
+- The public URL is a temporary Cloudflare quick tunnel from the build VM; it dies if the VM stops. Durable hosting needs a Render account (Blueprint ready). The video is in the repository, not on YouTube. The access key is shared privately.
 - Full list: `KNOWN_LIMITATIONS.md`.
 
 ## Links
 
 - Repository: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
-- Public URL: not available yet (preview is private to the signed-in owner; old Netlify URL returned 404 on 2026-12-24)
-- Video: `proofgrid-walkthrough.mp4` in the repo, not re-verified or uploaded
+- Public URL (temporary tunnel): https://vegetables-examinations-mit-browser.trycloudflare.com — Basic auth user `proofgrid`, password = shared key (not in the repo)
+- Video: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon/blob/main/proofgrid-walkthrough-final.mp4

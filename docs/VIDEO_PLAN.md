@@ -1,10 +1,16 @@
 # ProofGrid — Walkthrough Video Plan
 
-**Status (2026-12-24):** the old `proofgrid-walkthrough.mp4` file in the repository was recorded before the UI fixes and has not been re-recorded or watched in this session. Do not upload it until it is checked against the current UI. This plan describes the current build and the current run steps.
+**Status (2026-12-24): DONE — `proofgrid-walkthrough-final.mp4` is in the repository.** 2:10.64, 1920x1080, 25 fps, H.264 (yuv420p) with a silent AAC track, 5.7 MB. It was recorded from the real app running on `127.0.0.1:8138` (`PROOFGRID_DEMO_MODE=0`, fresh database) with Playwright headless Chromium, with an on-screen cursor and burned-in captions. The file was decoded and checked with extracted frames. It is not uploaded to YouTube (needs the participant's account).
 
-**Target:** 3–5 minutes, one take, showing the real running product.
+**The old `proofgrid-walkthrough.mp4` was wrong.** Frame-by-frame inspection on 2026-12-24 showed a different product for the whole 2:58 (a Windows desktop app, "Buddy agent harness for Ple"), with no ProofGrid content. It was removed from the repository.
 
-**No public URL is available yet.** Record against a local server; after a public URL exists, replace the address in the script and record one terminal block against it. There is no valid tunnel URL. The old `trycloudflare.com` link is dead.
+**What the final video shows:** intro → one-click clean demo → checks passed / awaiting human approval → evidence explorer with SHA-256 hashes → event timeline → Approve → release report `release_ready` → one-click defective demo → report `blocked` with conditions (compile, failing test) → workflow history → View reopened the approved clean run → outro.
+
+**Limits of the video:** explanations are burned-in on-screen captions, not voice narration. The recording uses `PROOFGRID_DEMO_MODE=0` so the approval gate is visible. It records a local server, not the public URL (the public URL runs the same build with the same settings plus the access gate).
+
+**Target:** 3–5 minutes, one take, showing the real running product. (Final video is 2:10; the official rules state no required length and the task target was 2–3 minutes.)
+
+The plan below is kept for a re-recording. A public URL now exists: `https://vegetables-examinations-mit-browser.trycloudflare.com` (temporary tunnel from the build VM).
 
 ## Start the server
 
@@ -28,7 +34,7 @@ Open `http://127.0.0.1:8137`. With a key set, the browser asks for HTTP Basic au
 2. Start a screen recorder (for example OBS, or Windows Xbox Game Bar). The build VM has no ffmpeg or display recorder, so recording is a local manual step.
 3. Follow the script below. Keep the browser and terminal visible.
 4. Stop the recorder and trim to 3–5 minutes.
-5. Upload to YouTube (unlisted is fine) and put the link in `docs/DEVPOST.md` under **Video**.
+5. Upload to YouTube (unlisted is fine) and put the link in `docs/DEVPOST.md` under **Video**. (The verified file is in the repository; YouTube upload needs the participant's account.)
 
 ## Script
 
@@ -61,7 +67,7 @@ Open `http://127.0.0.1:8137`. With a key set, the browser asks for HTTP Basic au
 - Note: a blocked workflow holds one active workflow slot until approved, rejected, or cancelled; `PROOFGRID_MAX_WORKFLOWS` caps active workflows and returns HTTP 429 over the cap.
 
 **Block 6 — Honesty and close (3:30–4:15)**
-- Show `docs/KNOWN_LIMITATIONS.md`: one shared key (not user accounts), no container sandbox, deterministic checks with no model call, no public URL yet.
+- Show `docs/KNOWN_LIMITATIONS.md`: one shared key (not user accounts), no container sandbox, deterministic checks with no model call; the public URL is a temporary tunnel, not durable hosting.
 - Terminal: `.venv/bin/python -m pytest tests -q -p no:warnings` → 40 passed; `.venv/bin/python evaluation/run_eval.py` → 10/10.
 - Close: "Autonomous execution, independently verifiable."
 

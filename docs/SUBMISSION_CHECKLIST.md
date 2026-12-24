@@ -21,17 +21,22 @@ State as of 2026-12-24. Only boxes backed by a real check are ticked.
 - [x] Repo secret grep: only intentional test fixtures
 - [x] PR #1 merged into `main` on 2026-12-24 (`main` at `bbe1700`); CI passed for tests on Python 3.10–3.14, security, and lint
 - [x] CI lint gate: `uvx ruff check src/ tests/` runs without `|| true`, so a finding fails the build; 91 findings fixed, ruff 0.17.8 reports `All checks passed!` locally; pushed as `2c7f8aa` and GitHub Actions run 51495507318 passed lint, security, and tests on Python 3.10–3.14 (2026-12-24)
+- [x] **Public URL live (temporary tunnel).** `https://vegetables-examinations-mit-browser.trycloudflare.com` serves the app from the build VM with production settings (gate on, `PROOFGRID_DEMO_MODE=0`). Gate codes `200`, `401`, `200`, `200`; `public_smoke_test.py` passed all 8 groups against the HTTPS URL (clean run held for approval then `release_ready`, defective run `blocked`, history, evidence SHA-256 match); `/health` also loaded in the Freebuff cloud browser (external to the VM). Access key: `.local-deploy/access-key.txt` on the VM, never committed.
+- [x] **Walkthrough video rebuilt.** Old `proofgrid-walkthrough.mp4` was inspected frame by frame: it showed a different product (Windows desktop app "Buddy agent harness for Ple", 2:58) and was removed. `proofgrid-walkthrough-final.mp4` (2:10, 1920x1080, H.264, captions, silent audio) was recorded from the running app with Playwright and verified by decoding and inspecting frames: clean demo → approval gate → approve → `release_ready`, evidence hashes, events, defective demo → `blocked`, history, View reopened run.
+- [x] Official competition rules checked (Devpost page + rules, 2026-12-24): students only and above legal age of majority, all countries except standard exceptions, solo or teams up to 4, build window Dec 1–31 2026, required deliverables (live or inspectable working app, source or architecture docs, technical demo video, write-up), third-party disclosure required (done in `docs/THIRD_PARTY_NOTICES.md`), judging weights 35/25/25/15. No required video length is stated.
+- [x] Devpost copy complete in `docs/DEVPOST.md` with live URL, video link and verified results; only the private access-key line and the actual form submission remain.
 
 ## Not done (manual or external)
 
-- [ ] **Public URL.** `render.yaml` and `public_smoke_test.py` are ready (see `docs/DEPLOYMENT.md`), but the deploy was not run because no Render account or token exists in this VM. The Freebuff preview is private to the signed-in owner; the old trycloudflare URL is expired. After you create the Render Blueprint: run the public smoke test, repeat it after a restart to confirm the disk, then put the URL in `docs/DEVPOST.md` and give the key to judges privately.
-- [ ] **Walkthrough video.** `proofgrid-walkthrough.mp4` exists in the repo but was not watched or re-recorded (no ffmpeg/recorder in this VM) and is not on YouTube. Use `docs/VIDEO_PLAN.md`; upload the new recording and put the link in `docs/DEVPOST.md`.
-- [ ] **Devpost submission.** Not created or published.
-- [ ] **Eligibility and team confirmation.** Student status, legal age, team members — only the human can confirm.
+- [ ] **Devpost submission.** Needs the participant's Devpost account and explicit authorization to submit. Copy is ready in `docs/DEVPOST.md`.
+- [ ] **Access key delivery.** The shared key lives only at `.local-deploy/access-key.txt` on the build VM; the participant must send it to judges privately (never commit it).
+- [ ] **Durable hosting (optional but recommended for judging window).** The quick tunnel dies if the VM stops. For a URL that survives restarts, create the Render Blueprint (`render.yaml`, paid plan with disk), then run `public_smoke_test.py` against it and repeat the restart check in `docs/DEPLOYMENT.md` section 4.4; paste the Render URL in `docs/DEVPOST.md`.
+- [ ] **YouTube upload (optional).** The verified video is in the repository (2:10, 1920x1080). Uploading to YouTube needs the participant's account; then replace the Video link in `docs/DEVPOST.md`.
+- [ ] **Eligibility and team confirmation.** The participant must confirm: student status, being above the legal age of majority in Myanmar, country eligibility, and solo vs team (up to 4 members, all listed before the deadline).
 
 ## Submission copy
 
-Use `docs/DEVPOST.md`. Before pasting, replace the Live URL and Video URL placeholders with real links you have checked.
+Use `docs/DEVPOST.md`. Live URL and video link are filled and verified. Add the access key only in the private access-instructions field or a Devpost message; never put it in the repository or public text.
 
 ## Deadline
 

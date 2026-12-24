@@ -18,7 +18,7 @@
 
 **Strengths:** Clear user (team checking release readiness), real checks (compile, pytest, dependency audit, secret scan), readable report, approval gate, no fabricated data. A judge can reach a real result in one click, and the history list shows the persistent record. The access gate and workflow cap make public hosting defensible.
 
-**Weaknesses:** No per-user accounts or multi-tenancy, no GitHub/CI integration, no container sandbox, no public URL yet, no commercial validation. Utility estimate: **6/10**.
+**Weaknesses:** No per-user accounts or multi-tenancy, no GitHub/CI integration, no container sandbox, the public URL is a temporary tunnel (not durable hosting), no commercial validation. Utility estimate: **6/10**.
 
 ## Reviewer D — Skeptical Software Engineer
 
@@ -45,7 +45,7 @@
 
 **Verified:** app served on the build VM; UI flow works in the full cloud browser (one-click clean and defective demos, history, View, evidence, events); `README`, `ARCHITECTURE`, `SECURITY`, `TESTING`, `VIDEO_PLAN`, `THIRD_PARTY_NOTICES`, `KNOWN_LIMITATIONS`, `DEVPOST`, `SUBMISSION_CHECKLIST` updated to match what runs. Screenshots in `docs/screenshot-home.png` and `docs/screenshot-workflow.png` refreshed on 2026-12-24.
 
-**Gaps:** no stable public URL (preview is private to the signed-in owner; old trycloudflare link is dead; Netlify URL returned 404 on 2026-12-24; no hosting token in the VM), walkthrough video exists in the repo but was not watched or re-recorded in this session and is not uploaded, Devpost submission not published. Demo estimate: **5.5/10**.
+**Fixed on 2026-12-24 (public deploy and video rebuild):** old `proofgrid-walkthrough.mp4` was a recording of a different product and was removed; new `proofgrid-walkthrough-final.mp4` (2:10, 1920x1080, captions) was recorded from the running app and frame-inspected; a public HTTPS URL is live through a Cloudflare quick tunnel and `public_smoke_test.py` passed all 8 groups against it, with `/health` checked from the Freebuff cloud browser. **Gaps:** the tunnel is tied to the build VM (not durable hosting), the video is not on YouTube, the Devpost submission is not published, eligibility is not confirmed. Demo estimate: **7.5/10**.
 
 ## Estimated rubric position (internal estimate only)
 
@@ -59,7 +59,8 @@
 
 ## What is needed from the human participant
 
-1. Decide on hosting (Render/Railway/Fly or similar), provide an account token, set `APP_ENV=production`, `PROOFGRID_ACCESS_KEY`, `PROOFGRID_DEMO_MODE=0`, and a persistent disk; run the smoke test against the public URL.
-2. Record a new walkthrough video with the current UI (`docs/VIDEO_PLAN.md`), upload to YouTube, and paste the link.
-3. Confirm eligibility (student, above legal age) and team members on Devpost.
-4. Submit on Devpost before 2026-12-31 21:45 Myanmar time.
+1. Submit the completed entry in `docs/DEVPOST.md` on Devpost (needs the participant's account and explicit authorization); send the shared access key privately to judges (key at `.local-deploy/access-key.txt` on the build VM).
+2. For durable hosting across restarts: deploy `render.yaml` on Render (needs the participant's account and a paid disk plan), run `public_smoke_test.py` against it and repeat the restart check in `docs/DEPLOYMENT.md`, then paste the Render URL in `docs/DEVPOST.md`. The current quick-tunnel URL works while the VM process runs.
+3. Optional: upload `proofgrid-walkthrough-final.mp4` to YouTube (needs the participant's account) and paste the link.
+4. Confirm eligibility (student, above legal age of majority in Myanmar, country) and team members (solo or up to 4) before the deadline.
+5. Submit before 2026-12-31 21:45 Myanmar time (8:45 PM India time).

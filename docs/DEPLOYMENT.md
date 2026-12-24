@@ -2,7 +2,7 @@
 
 This is the Render path. `render.yaml` in the repository root is a Render Blueprint that creates one Python web service with a persistent disk and the production settings. You need a Render account and a paid instance type, because Render attaches persistent disks to paid services only.
 
-**Status:** the Blueprint and the public smoke test are ready and checked on a local server. They were not run against Render in the build VM because no Render account was available. Do the steps below after you have an account.
+**Status (2026-12-24):** a temporary public URL is live through a Cloudflare quick tunnel: `https://vegetables-examinations-mit-browser.trycloudflare.com`. `public_smoke_test.py` passed against it. The tunnel dies if the build VM process stops, so it is not durable. The Render Blueprint below was not run because no Render account was available in the build VM; do the steps below when you have an account and a paid disk plan.
 
 ## What `render.yaml` creates
 
@@ -126,7 +126,7 @@ If the history is empty after the restart, the disk is not mounted or `PROOFGRID
 
 ### 4.5 Record the result
 
-- Set the live URL in `docs/DEVPOST.md` in place of `PUBLIC_URL`.
+- Put the durable Render URL in `docs/DEVPOST.md` in place of the temporary tunnel URL.
 - Give the key to judges separately. Do not put the key in the repository, the submission text, a screenshot or a public post.
 - Do not write a public URL in the submission until the smoke test and the restart check above pass.
 
@@ -156,3 +156,37 @@ The older `smoke_test.py` is still the local in-process test with `TestClient`. 
 - Submitted project code runs as a subprocess on the same host, without a container sandbox. Only allow trusted judges to submit code, or use the bundled fixtures.
 - There is no automatic backup of `/var/data`. Render disk snapshots depend on your plan; check the Render dashboard.
 - Render pricing and plan names can change. If `plan: starter` is rejected by Render, choose the smallest paid plan that supports a persistent disk and update `render.yaml`.
+
+## 7. Temporary public URL with a Cloudflare quick tunnel
+
+This gives a real HTTPS URL without a hosting account. It stays up only while the process and the VM run.
+
+1. Start the app with production settings on a local port. Generate the access key into an untracked local file; never commit it:
+
+   ```bash
+   mkdir -p .local-deploy/data/uploads
+   umask 077
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))" > .local-deploy/access-key.txt
+   ROOT=$(pwd)
+   env APP_ENV=production APP_DEBUG=0 PROOFGRID_DEMO_MODE=0 \
+     PROOFGRID_DATA_DIR="$ROOT/.local-deploy/data" \
+     DATABASE_URL="sqlite:////$ROOT/.local-deploy/data/proofgrid.sqlite" \
+     PROOFGRID_ALLOWED_SOURCE_ROOTS="evaluation/fixtures,$ROOT/.local-deploy/data/uploads" \
+     PROOFGRID_MAX_WORKFLOWS=5 PROOFGRID_RATE_LIMIT_PER_MINUTE=120 PROOFGRID_TRUST_PROXY_HEADERS=1 \
+     PROOFGRID_ACCESS_KEY="$(cat .local-deploy/access-key.txt)" \
+     .venv/bin/python -m uvicorn proofgrid.api.app:app --host 127.0.0.1 --port 8137
+   ```
+
+2. In a second terminal, start the tunnel and read the public URL from its log:
+
+   ```bash
+   curl -sSL -o .local-deploy/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+   chmod +x .local-deploy/cloudflared
+   .local-deploy/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8137
+   ```
+
+   Copy the `https://<random>.trycloudflare.com` URL it prints. Rate-limit requests use the last `X-Forwarded-For` entry only when `PROOFGRID_TRUST_PROXY_HEADERS=1`; keep that flag on behind a proxy and off on a server reachable without one.
+
+3. Run the same checks as section 4 with `PUBLIC_URL` set to that URL and `PROOFGRID_ACCESS_KEY` read from `.local-deploy/access-key.txt`.
+
+Result on 2026-12-24: `/health` 200 without key; `/workspaces` 401 without key and 200 with the key; `/` 200 with Basic auth; `public_smoke_test.py` passed all 8 check groups. For a URL that survives a restart, use the Render Blueprint in section 2.

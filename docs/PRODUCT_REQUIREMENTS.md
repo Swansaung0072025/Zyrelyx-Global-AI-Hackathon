@@ -49,5 +49,5 @@ ProofGrid — an autonomous release-readiness engineering platform. A user suppl
 - Unit + integration + adversarial tests green; failure scenarios fail safely.
 - No hardcoded secrets; secret scan clean.
 - README, ARCHITECTURE.md, SECURITY.md, THIRD_PARTY_NOTICES.md complete.
-- 3–5 minute walkthrough video of the deployed product.
+- 3–5 minute walkthrough video of the deployed product. (Shipped: `proofgrid-walkthrough-final.mp4`, 2:10; the official rules state no required length and the task target was 2–3 minutes.)
 - Devpost submission package complete before 21:45 MMT, 2026-12-31.

@@ -12,7 +12,8 @@ Built for the Zyrelyx Global AI Hackathon 2026 (build window Dec 1–31, 2026; d
 - **Shared-key access gate.** Set `PROOFGRID_ACCESS_KEY` to require HTTP Basic auth (user `proofgrid`, password = key) or the `X-ProofGrid-Key` header on every route except `/health`. With `APP_ENV=production`, the app refuses to start without a key. There are still no per-user accounts (see Security).
 - **Active workflow limit.** `PROOFGRID_MAX_WORKFLOWS` (default 5) caps active workflows (pending, running, blocked). Extra creates return HTTP 429.
 - **Per-IP rate limit.** `PROOFGRID_RATE_LIMIT_PER_MINUTE` (default 120) caps each client IP to 120 requests per 60 seconds on every route except `/health`. Extra requests return HTTP 429 with `Retry-After`. It runs before the key check, so wrong-key guesses count. Counters are in memory, so one instance only.
-- **Public hosting is not done.** The app runs on the build VM and in the Freebuff Browser preview panel. A stable public URL needs a hosting account (manual step). A ready-to-use Render Blueprint (`render.yaml`) and a public URL smoke test (`public_smoke_test.py`) are in the repository; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Live public URL (temporary tunnel).** `https://vegetables-examinations-mit-browser.trycloudflare.com` serves the app with production settings (access gate on, `PROOFGRID_DEMO_MODE=0`, approval gate active). It is a Cloudflare quick tunnel from this build VM, so it stays up only while the VM process runs. `public_smoke_test.py` passed all checks against it on 2026-12-24. The access key is not in the repository. For durable hosting, use `render.yaml` (Render Blueprint needs your account and a paid disk plan); steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Walkthrough video.** `proofgrid-walkthrough-final.mp4` (2:10, 1920x1080, H.264) shows the current UI: clean demo, approval gate, evidence hashes, events, defective demo, history. The older `proofgrid-walkthrough.mp4` showed a different product and was removed. See [docs/VIDEO_PLAN.md](docs/VIDEO_PLAN.md).
 
 ## Quick Start
 
@@ -43,7 +44,7 @@ For a public URL, set `PROOFGRID_ACCESS_KEY` to a long random value and `APP_ENV
 
 ## Deploy
 
-The repository includes `render.yaml` for Render. It creates one Python web service with a 1 GB persistent disk at `/var/data`, production settings, a generated access key, and `/health` as the health check. Deploy steps and exact public smoke-test commands are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The deploy itself needs your Render account and was not run in this build VM.
+The repository includes `render.yaml` for Render. It creates one Python web service with a 1 GB persistent disk at `/var/data`, production settings, a generated access key, and `/health` as the health check. Deploy steps and exact public smoke-test commands are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The Render deploy itself needs your Render account and a paid disk plan, so it was not run in this build VM. A temporary public URL is live through a Cloudflare quick tunnel from the build VM (see Status and `docs/DEPLOYMENT.md`).
 
 ## What ProofGrid Does
 
@@ -99,7 +100,9 @@ Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 - `smoke_test.py`: all checks passed
 - `ruff check src/ tests/` (ruff 0.17.8, 2026-12-24): `All checks passed!`; GitHub Actions CI run 51495507318 on commit `2c7f8aa` passed lint, security, and tests on Python 3.10–3.14
 - HTTP check with `PROOFGRID_ACCESS_KEY` set (2026-12-24): `/health` 200 without key; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
+- Public URL check (2026-12-24): `public_smoke_test.py` passed all 8 check groups against `https://vegetables-examinations-mit-browser.trycloudflare.com`; gate codes `200`, `401`, `200`, `200`; `/health` also loaded in the Freebuff cloud browser (external to the VM)
 - Browser check (2026-12-24): one-click clean demo → `release_ready`, one-click defective demo → `blocked`, 7 tasks each, history list shows both runs and opens a past run
+- Walkthrough video (2026-12-24): `proofgrid-walkthrough-final.mp4` recorded from the running app and verified by decoding and inspecting frames
 - Live HTTP run on port 3000: clean workflow ~3.5 s, 12 evidence artifacts, 17 events
 
 ## Documentation
@@ -111,7 +114,8 @@ Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 | [docs/TESTING.md](docs/TESTING.md) | How to run tests and the evaluation harness |
 | [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | External and reused-component disclosures |
 | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) | Honest limits of this build |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Render Blueprint and public URL smoke test |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Public URL, Render Blueprint, quick tunnel and public smoke test |
+| [docs/VIDEO_PLAN.md](docs/VIDEO_PLAN.md) | Walkthrough video: what was recorded, how, and how to re-record |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Key design decisions |
 | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) | Build timeline |
 | [docs/PRODUCT_SELECTION.md](docs/PRODUCT_SELECTION.md) | Product decision matrix |

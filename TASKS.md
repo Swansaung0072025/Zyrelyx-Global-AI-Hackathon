@@ -24,12 +24,17 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 - [x] HTTP end-to-end verified with gate on and off; browser run verified with refreshed screenshots
 - [x] Docs corrected to match the code (`VIDEO_PLAN.md` rewritten; stale tunnel URL removed)
 - [x] CI lint gate active (`uvx ruff check src/ tests/`, no `|| true`); 91 findings fixed, 0 findings on ruff 0.17.8; pushed as `2c7f8aa` and CI run 51495507318 passed lint, security, and tests on Python 3.10–3.14
+- [x] Public URL live through a Cloudflare quick tunnel: `https://vegetables-examinations-mit-browser.trycloudflare.com` (production settings, gate on, demo mode 0); `/health` 200, gate codes 200/401/200/200; `public_smoke_test.py` passed all 8 groups; `/health` loaded externally in the Freebuff cloud browser
+- [x] Old `proofgrid-walkthrough.mp4` inspected frame by frame: it showed a different product (Windows desktop app "Buddy agent harness for Ple") and was removed
+- [x] New `proofgrid-walkthrough-final.mp4`: 2:10, 1920x1080, H.264, recorded from the running app with Playwright (clean demo → approval gate → approve → release_ready, evidence hashes, events, defective demo → blocked, history, View); decoded and frame-inspected
+- [x] Official Devpost rules checked (eligibility, team size, deliverables, build window, disclosures, judging weights); record in `docs/DEVPOST.md`
 - [x] PR #1 merged into `main` (2026-12-24, `main` at `bbe1700`)
 - [x] Render Blueprint (`render.yaml`: production env, `/var/data` disk, generated key), configurable `PROOFGRID_DATA_DIR`, `public_smoke_test.py`, and exact steps in `docs/DEPLOYMENT.md`
 
 ## Not done (manual or external)
-- [ ] Public deployment (config ready; needs Render account). Preview is private to the signed-in owner. Netlify URL returned 404 on 2026-12-24.
-- [ ] Walkthrough video: file exists, not re-recorded or watched, not uploaded
-- [ ] Devpost submission
-- [ ] Eligibility and team confirmation
+- [ ] Submit on Devpost (needs the participant's account and explicit authorization); copy is ready in `docs/DEVPOST.md`
+- [ ] Send the shared access key to judges privately (key is at `.local-deploy/access-key.txt` on the build VM, not in the repo)
+- [ ] Durable hosting for the judging window: the quick tunnel dies if the VM stops; Render Blueprint (`render.yaml`) needs the participant's account and a paid disk plan
+- [ ] YouTube upload of the verified video (needs the participant's account); the file is in the repo
+- [ ] Confirm eligibility and team (student, above legal age of majority, country, solo or team up to 4)
 - [ ] Optional: per-user accounts, container sandbox, GitHub/CI integration, model provider integration

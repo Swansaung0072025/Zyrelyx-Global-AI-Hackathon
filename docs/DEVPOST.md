@@ -3,7 +3,7 @@
 **Project name:** ProofGrid
 **Tagline:** Release-readiness you can verify, not just believe.
 
-> Placeholders to fill before submitting: `PUBLIC_URL` and `VIDEO_URL`. Do not paste an unverified link.
+> The live URL and video link below were checked on 2026-12-24. The access key is not in this repository; send it to judges through Devpost or a private channel. Read the tunnel caveat under **Links** before submitting.
 
 ## Inspiration
 
@@ -72,10 +72,10 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 
 ## Links
 
-- **Live URL:** `PUBLIC_URL` — not yet available. Current build runs on the build VM; preview is private to the signed-in owner. The old Netlify URL returned 404 on 2026-12-24; do not paste it. When deployed, also share the access key with judges.
-- **Access key:** `ACCESS_KEY` — send through Devpost or a private channel; never commit it.
+- **Live URL:** https://vegetables-examinations-mit-browser.trycloudflare.com — checked on 2026-12-24. This is a Cloudflare quick tunnel to the app running on the build VM with production settings (access gate on, `PROOFGRID_DEMO_MODE=0`). It works while that VM process runs; it is not durable hosting. For a durable URL, deploy `render.yaml` on a Render account with a paid disk plan (see `docs/DEPLOYMENT.md`). The old Netlify URL returned 404 and is not used.
+- **Access key:** `ACCESS_KEY` — one shared key; the app asks for HTTP Basic auth (user `proofgrid`, password = the key). The key is not in this repository. Send it through Devpost or a private channel. LOCAL KEY FILE (not committed): `.local-deploy/access-key.txt` on the build VM.
 - **Repository:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
-- **Video:** `VIDEO_URL` — `proofgrid-walkthrough.mp4` is in the repository but was not re-recorded or uploaded; do not paste an unverified link.
+- **Video:** https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon/blob/main/proofgrid-walkthrough-final.mp4 — 2:10, 1920x1080, H.264, recorded from the running app on 2026-12-24 with on-screen captions. The file is in the repository; uploading it to YouTube still needs the participant's account. The old `proofgrid-walkthrough.mp4` showed a different product and was removed.
 
 ## Verified results (2026-12-24)
 
@@ -85,7 +85,10 @@ Third-party disclosures: FastAPI, Starlette, Uvicorn, Pydantic, SQLAlchemy, Alem
 - HTTP check with gate on: `/health` 200 open; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
 - Browser check: one-click clean demo → `release_ready` (7 tasks, 17 events); one-click defective demo → `blocked` (7 tasks); history list showed both runs and View reopened a past run
 - CI (GitHub Actions run 51495507318, commit `2c7f8aa`): lint with `uvx ruff check src/ tests/`, security grep, and tests on Python 3.10–3.14 all passed
+- Public smoke test (2026-12-24): `public_smoke_test.py` passed all 8 check groups against the live HTTPS URL (health open, 401 without key, 200 with header and Basic auth, 7 agents, 8 tools, clean run held at the approval gate then completed `release_ready`, defective run `blocked` with conditions, history, evidence SHA-256 match); `/health` also loaded from the Freebuff cloud browser outside the VM
+- Walkthrough video (2026-12-24): `proofgrid-walkthrough-final.mp4` decoded and inspected frame by frame; it shows the current UI and real runs, with no edited trace and no credentials
+- Official rules checked 2026-12-24 (Zyrelyx Global AI Hackathon Devpost page and rules): students only, above the legal age of majority where they live, all countries except standard exceptions; solo or teams of up to 4; build window Dec 1–31, 2026; required deliverables are a working agent/multi-agent/autonomous application deployed to a live or inspectable environment, source code or architecture documentation, a technical demo video and a concise write-up; no video length is stated; third-party libraries, models and templates are allowed when credited and disclosed (see `docs/THIRD_PARTY_NOTICES.md`); judging weights: architecture 35%, innovation 25%, real-world utility 25%, demo clarity 15%
 
 ## Known limitations (state these honestly)
 
-Shared key only (no per-user accounts), the per-IP rate limit is in memory and not per user, process-only sandbox for submitted code, no public deployment yet, no model provider wired in, video not re-recorded or uploaded.
+Shared key only (no per-user accounts), the per-IP rate limit is in memory and not per user, process-only sandbox for submitted code, no model provider wired in. The live URL is a temporary Cloudflare quick tunnel from the build VM, not durable hosting; a durable Render deploy needs the participant's account and a paid disk plan. The walkthrough video is in the repository; a YouTube upload needs the participant's account. The app itself never marks a release as published: the approval gate only records the human decision.
