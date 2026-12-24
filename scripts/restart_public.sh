@@ -3,22 +3,97 @@
 #
 # Use this after the VM restarts. It reads the access key from
 # .local-deploy/access-key.txt (gitignored). It never prints the key.
-# It starts the server on 127.0.0.1:8137, starts a quick tunnel, writes the
-# new public URL to .local-deploy/public-url.txt, and runs public_smoke_test.py.
+# It starts the server on 127.0.0.1:PORT, starts a quick tunnel, writes the
+# new public URL to .local-deploy/public-url.txt (or a port-specific file when
+# --port is not 8137), and runs public_smoke_test.py.
+#
+# Options:
+#   --dry-run       Print the commands that would run; change nothing.
+#   --port N        Use port N instead of 8137.
+#   -h, --help      Show this help.
 
 set -euo pipefail
 umask 077
+
+PORT=8137
+DRY_RUN=0
+
+usage() {
+  sed -n '2,24p' "$0"
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --port)
+      if [ $# -lt 2 ]; then
+        echo "Missing value for --port"
+        exit 2
+      fi
+      PORT="$2"
+      shift 2
+      ;;
+    --port=*)
+      PORT="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1"
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+case "$PORT" in
+  ''|*[!0-9]*)
+    echo "Port must be a number: $PORT"
+    exit 2
+    ;;
+esac
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+  echo "Port out of range: $PORT"
+  exit 2
+fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCAL="$ROOT/.local-deploy"
 DATA="$LOCAL/data"
 KEY_FILE="$LOCAL/access-key.txt"
-URL_FILE="$LOCAL/public-url.txt"
-SERVER_PID="$LOCAL/server.pid"
-TUNNEL_PID="$LOCAL/tunnel.pid"
-SERVER_LOG="$LOCAL/server.log"
-TUNNEL_LOG="$LOCAL/tunnel.log"
-PORT=8137
+
+if [ "$PORT" -eq 8137 ]; then
+  SUFFIX=""
+else
+  SUFFIX=".$PORT"
+fi
+URL_FILE="$LOCAL/public-url${SUFFIX}.txt"
+SERVER_PID="$LOCAL/server${SUFFIX}.pid"
+TUNNEL_PID="$LOCAL/tunnel${SUFFIX}.pid"
+SERVER_LOG="$LOCAL/server${SUFFIX}.log"
+TUNNEL_LOG="$LOCAL/tunnel${SUFFIX}.log"
+
+say() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    echo "[dry-run] $*"
+  else
+    echo "$*"
+  fi
+}
+
+run_or_print() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '[dry-run] would run: %s\n' "$*"
+  else
+    "$@"
+  fi
+}
 
 if [ ! -x "$ROOT/.venv/bin/python" ]; then
   echo "No virtual environment at $ROOT/.venv. Create it first:"
@@ -53,6 +128,20 @@ if [ -z "$KEY" ]; then
 fi
 
 mkdir -p "$DATA/uploads" "$LOCAL"
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  say "No processes will be started and no files will be changed."
+  say "Would stop processes tracked by $SERVER_PID and $TUNNEL_PID."
+  say "Would start the server:"
+  printf '  env APP_ENV=production APP_DEBUG=0 PROOFGRID_DEMO_MODE=0 PROOFGRID_DATA_DIR=%s DATABASE_URL=sqlite:////%s/proofgrid.sqlite PROOFGRID_ALLOWED_SOURCE_ROOTS=%s/evaluation/fixtures,%s/uploads PROOFGRID_MAX_WORKFLOWS=5 PROOFGRID_RATE_LIMIT_PER_MINUTE=120 PROOFGRID_TRUST_PROXY_HEADERS=1 PROOFGRID_ACCESS_KEY=<hidden> PYTHONPATH=%s/src %s/.venv/bin/python -m uvicorn proofgrid.api.app:app --host 127.0.0.1 --port %s --workers 1\n' \
+    "$DATA" "$DATA" "$ROOT" "$DATA" "$ROOT" "$ROOT" "$PORT"
+  say "Would wait up to 60 seconds for http://127.0.0.1:$PORT/health"
+  say "Would start the tunnel:"
+  printf '  %s tunnel --no-autoupdate --url http://127.0.0.1:%s\n' "$CLOUDFLARED" "$PORT"
+  say "Would read the https://...trycloudflare.com URL from $TUNNEL_LOG and write it to $URL_FILE"
+  say "Would run: PUBLIC_URL=<url> PROOFGRID_ACCESS_KEY=<hidden> $ROOT/.venv/bin/python $ROOT/public_smoke_test.py"
+  exit 0
+fi
 
 # Stop any process tracked by an old pid file.
 for pidfile in "$SERVER_PID" "$TUNNEL_PID"; do
@@ -129,6 +218,7 @@ echo "Public URL: $URL"
 echo "Access key: $KEY_FILE (send it to judges privately; it is not printed here)"
 echo "Server log: $SERVER_LOG"
 echo "Tunnel log: $TUNNEL_LOG"
+echo "URL file: $URL_FILE"
 
 # Run the public smoke test with the fresh URL and key.
 PUBLIC_URL="$URL" PROOFGRID_ACCESS_KEY="$KEY" \

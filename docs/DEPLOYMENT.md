@@ -205,7 +205,11 @@ Exact usage:
 
 ```bash
 ./scripts/restart_public.sh
+./scripts/restart_public.sh --dry-run
+./scripts/restart_public.sh --dry-run --port 8139
 ```
+
+`--dry-run` prints every command the script would run and changes nothing: it does not stop or start a process, write a URL file, or run the smoke test. Use it to check a different port or to review the commands before a real restart. With `--port` other than 8137, the script uses port-specific pid, log and URL files (for example `server.8139.pid` and `public-url.8139.txt`), so a test run cannot overwrite the live server or the live URL file.
 
 What it does:
 
