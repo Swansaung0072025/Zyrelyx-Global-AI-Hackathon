@@ -207,9 +207,10 @@ Exact usage:
 ./scripts/restart_public.sh
 ./scripts/restart_public.sh --dry-run
 ./scripts/restart_public.sh --dry-run --port 8139
+./scripts/restart_public.sh --port 8199 --data-dir .local-deploy/data-throwaway
 ```
 
-`--dry-run` prints every command the script would run and changes nothing: it does not stop or start a process, write a URL file, or run the smoke test. Use it to check a different port or to review the commands before a real restart. With `--port` other than 8137, the script uses port-specific pid, log and URL files (for example `server.8139.pid` and `public-url.8139.txt`), so a test run cannot overwrite the live server or the live URL file.
+`--dry-run` prints every command the script would run and changes nothing: it does not stop or start a process, write a URL file, or run the smoke test. Use it to check a different port or to review the commands before a real restart. With `--port` other than 8137, the script uses port-specific pid, log and URL files (for example `server.8139.pid` and `public-url.8139.txt`), so a test run cannot overwrite the live server or the live URL file. With `--data-dir`, the script uses that directory for SQLite, uploads and run data; point it at a throwaway directory for a test run so the live database stays untouched. The smoke test is retried up to 3 times with a 5-second delay, because a fresh quick-tunnel hostname can take a few seconds to resolve.
 
 What it does:
 

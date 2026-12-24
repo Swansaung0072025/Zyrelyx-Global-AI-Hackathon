@@ -149,8 +149,6 @@ if [ -z "$KEY" ]; then
   exit 1
 fi
 
-mkdir -p "$DATA/uploads" "$LOCAL"
-
 if [ "$DRY_RUN" -eq 1 ]; then
   say "No processes will be started and no files will be changed."
   say "Would stop processes tracked by $SERVER_PID and $TUNNEL_PID."
@@ -164,6 +162,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
   say "Would run: PUBLIC_URL=<url> PROOFGRID_ACCESS_KEY=<hidden> $ROOT/.venv/bin/python $ROOT/public_smoke_test.py"
   exit 0
 fi
+
+mkdir -p "$DATA/uploads" "$LOCAL"
 
 # Stop any process tracked by an old pid file.
 for pidfile in "$SERVER_PID" "$TUNNEL_PID"; do
