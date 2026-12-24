@@ -62,7 +62,7 @@ Open `http://127.0.0.1:8137`. With a key set, the browser asks for HTTP Basic au
 
 **Block 6 — Honesty and close (3:30–4:15)**
 - Show `docs/KNOWN_LIMITATIONS.md`: one shared key (not user accounts), no container sandbox, deterministic checks with no model call, no public URL yet.
-- Terminal: `.venv/bin/python -m pytest tests -q -p no:warnings` → 36 passed; `.venv/bin/python evaluation/run_eval.py` → 10/10.
+- Terminal: `.venv/bin/python -m pytest tests -q -p no:warnings` → 40 passed; `.venv/bin/python evaluation/run_eval.py` → 10/10.
 - Close: "Autonomous execution, independently verifiable."
 
 ## Acceptance criteria

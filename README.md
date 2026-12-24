@@ -87,16 +87,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram, agent con
 ## Tests and Evaluation
 
 ```bash
-.venv/bin/python -m pytest tests -q -p no:warnings   # 36 tests
+.venv/bin/python -m pytest tests -q -p no:warnings   # 40 tests
 .venv/bin/python evaluation/run_eval.py              # 10 real scenarios -> results.jsonl
 .venv/bin/python smoke_test.py                       # end-to-end smoke test
 ```
 
 Last verified run in this environment (Linux, 2 vCPU, 4 GB RAM, Python 3.12.3):
 
-- `pytest` (2026-12-24): 36 passed, 0 failed (includes access gate, active workflow limit, and workflow history tests)
+- `pytest` (2026-12-24): 40 passed, 0 failed (includes access gate, active workflow limit, per-IP rate limit, and workflow history tests)
 - `evaluation/run_eval.py`: 10/10 scenarios passed (clean → `release_ready`; defective → `blocked`; prompt injection → `blocked`; archive traversal / outside-root / corrupt archive / invalid path rejected; approval gate blocks then resumes; reject fails the workflow)
 - `smoke_test.py`: all checks passed
+- `ruff check src/ tests/` (ruff 0.17.8, 2026-12-24): `All checks passed!`; GitHub Actions CI run 51495507318 on commit `2c7f8aa` passed lint, security, and tests on Python 3.10–3.14
 - HTTP check with `PROOFGRID_ACCESS_KEY` set (2026-12-24): `/health` 200 without key; `/agents`, `/workspaces`, `/` 401 without key; 200 with header or Basic auth
 - Browser check (2026-12-24): one-click clean demo → `release_ready`, one-click defective demo → `blocked`, 7 tasks each, history list shows both runs and opens a past run
 - Live HTTP run on port 3000: clean workflow ~3.5 s, 12 evidence artifacts, 17 events
