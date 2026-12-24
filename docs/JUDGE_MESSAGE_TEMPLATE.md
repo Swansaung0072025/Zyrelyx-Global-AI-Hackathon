@@ -7,7 +7,7 @@ Hello judges,
 Thank you for reviewing ProofGrid. The app is gated, so please use the
 details below to open it.
 
-Live URL: https://donor-configuring-benjamin-prostate.trycloudflare.com
+Live URL: https://nightlife-logged-minute-asia.trycloudflare.com
 Access key: <PASTE THE KEY FROM .local-deploy/access-key.txt HERE>
 (Use it as the "X-ProofGrid-Key" header, or as HTTP Basic auth with
 user "proofgrid".)

@@ -52,7 +52,7 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 | `ruff check src/ tests/` | All checks passed (0 findings; CI lint fails on any finding) |
 | Browser run | one-click clean → `release_ready` (7 tasks, 17 events); one-click defective → `blocked`; history and View work |
 | HTTP gate check | `/health` 200 open; other routes 401 without key; 200 with header or Basic auth |
-| Public URL (2026-12-24) | `public_smoke_test.py` passed all 8 groups against `https://donor-configuring-benjamin-prostate.trycloudflare.com`; codes 200/401/200/200; `/health` loaded in the Freebuff cloud browser outside the VM |
+| Public URL (2026-12-24) | `public_smoke_test.py` passed all 8 groups against `https://nightlife-logged-minute-asia.trycloudflare.com`; codes 200/401/200/200; `/health` loaded in the Freebuff cloud browser outside the VM |
 | Walkthrough video (2026-12-24) | `proofgrid-walkthrough-final.mp4` (2:10, 1920x1080, H.264), recorded from the running app, decoded and frame-inspected |
 
 ## Honest limitations
@@ -66,5 +66,5 @@ The UI has one-click **Run clean demo → release_ready** and **Run defective de
 ## Links
 
 - Repository: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon
-- Public URL (temporary tunnel): https://donor-configuring-benjamin-prostate.trycloudflare.com — Basic auth user `proofgrid`, password = shared key (not in the repo)
+- Public URL (temporary tunnel): https://nightlife-logged-minute-asia.trycloudflare.com — Basic auth user `proofgrid`, password = shared key (not in the repo)
 - Video: https://github.com/Swansaung0072025/Zyrelyx-Global-AI-Hackathon/blob/main/proofgrid-walkthrough-final.mp4
