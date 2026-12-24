@@ -190,3 +190,32 @@ This gives a real HTTPS URL without a hosting account. It stays up only while th
 3. Run the same checks as section 4 with `PUBLIC_URL` set to that URL and `PROOFGRID_ACCESS_KEY` read from `.local-deploy/access-key.txt`.
 
 Result on 2026-12-24: `/health` 200 without key; `/workspaces` 401 without key and 200 with the key; `/` 200 with Basic auth; `public_smoke_test.py` passed all 8 check groups. For a URL that survives a restart, use the Render Blueprint in section 2.
+
+## 8. VM-restart recovery helper
+
+`scripts/restart_public.sh` restarts the production-settings server and the Cloudflare quick tunnel after a VM restart. It reads the access key from `.local-deploy/access-key.txt`, never prints it, writes the new public URL to `.local-deploy/public-url.txt`, and runs `public_smoke_test.py` once the key is in place. The script contains no secrets and is safe to commit.
+
+Prerequisites on the VM:
+
+- `.venv` with the project installed (`python3 -m venv .venv && .venv/bin/pip install -e .`)
+- `.local-deploy/access-key.txt` with one key (create it as in section 7 step 1 if it is missing)
+- `.local-deploy/cloudflared` (download it as in section 7 step 2) or `cloudflared` on `PATH`
+
+Exact usage:
+
+```bash
+./scripts/restart_public.sh
+```
+
+What it does:
+
+1. Stops any server or tunnel tracked by `.local-deploy/server.pid` and `.local-deploy/tunnel.pid`.
+2. Starts `uvicorn proofgrid.api.app:app` on `127.0.0.1:8137` with the production settings from section 7.
+3. Waits up to 60 seconds for `/health`.
+4. Starts `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8137`.
+5. Waits up to 60 seconds, reads the `https://...trycloudflare.com` URL from the tunnel log, and writes it to `.local-deploy/public-url.txt`.
+6. Runs `PUBLIC_URL=<url> PROOFGRID_ACCESS_KEY=<key> .venv/bin/python public_smoke_test.py`.
+
+After it finishes, read the new URL from `.local-deploy/public-url.txt` and update `docs/DEVPOST.md` if you want judges to use it. The script exits with a non-zero status if the server, the tunnel, or the smoke test fails; check `.local-deploy/server.log` and `.local-deploy/tunnel.log`.
+
+The script does not make the URL survive a VM restart by itself: the VM has no init service or cron here, so you must run it again after each restart.

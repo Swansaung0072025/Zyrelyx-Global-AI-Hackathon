@@ -30,6 +30,7 @@ State after the 2026-12-24 session (verified on Linux VM, Python 3.12.3).
 - [x] Official Devpost rules checked (eligibility, team size, deliverables, build window, disclosures, judging weights); record in `docs/DEVPOST.md`
 - [x] PR #1 merged into `main` (2026-12-24, `main` at `bbe1700`)
 - [x] Render Blueprint (`render.yaml`: production env, `/var/data` disk, generated key), configurable `PROOFGRID_DATA_DIR`, `public_smoke_test.py`, and exact steps in `docs/DEPLOYMENT.md`
+- [x] VM-restart recovery helper: `scripts/restart_public.sh` (starts the production server and a quick tunnel, writes the new URL, runs `public_smoke_test.py`; syntax-checked; not run, so the current public URL stays stable)
 
 ## Not done (manual or external)
 - [ ] Submit on Devpost (needs the participant's account and explicit authorization); copy is ready in `docs/DEVPOST.md`
