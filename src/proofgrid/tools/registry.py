@@ -80,11 +80,10 @@ class Registry:
         ok, err = tool.validate_input(kwargs)
         if not ok:
             return ToolResult(ok=False, error=err or "invalid input")
-        if (not tool.read_only) or tool.requires_approval:
-            if not authorization:
-                return ToolResult(
-                    ok=False,
-                    error=f"tool {name} requires explicit authorization",
-                    metadata={"authorization_required": True},
-                )
+        if ((not tool.read_only) or tool.requires_approval) and not authorization:
+            return ToolResult(
+                ok=False,
+                error=f"tool {name} requires explicit authorization",
+                metadata={"authorization_required": True},
+            )
         return tool.execute(**kwargs)

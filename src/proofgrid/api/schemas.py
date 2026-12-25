@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field
 
 
 class WorkspaceCreate(BaseModel):
@@ -15,7 +15,8 @@ class WorkspaceOut(BaseModel):
     user_email: str
     name: str
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
 
 
 class ProjectCreate(BaseModel):
@@ -32,7 +33,8 @@ class ProjectOut(BaseModel):
     kind: str
     source_path: str
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
 
 
 class WorkflowCreate(BaseModel):
@@ -47,7 +49,8 @@ class TaskOut(BaseModel):
     error: str | None = None
     retry_count: int
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
 
 
 class WorkflowOut(BaseModel):
@@ -56,7 +59,17 @@ class WorkflowOut(BaseModel):
     status: str
     result: dict | None = None
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
+
+
+class WorkflowSummaryOut(BaseModel):
+    id: str
+    project_id: str
+    project_name: str
+    status: str
+    decision: str | None = None
+    created_at: str | None = None
 
 
 class EvidenceOut(BaseModel):
@@ -66,7 +79,8 @@ class EvidenceOut(BaseModel):
     ref_path: str
     content_hash: str | None
 
-    model_config = ConfigDict(from_attributes=True)
+    class Config:
+        from_attributes = True
 
 
 class ApprovalRequest(BaseModel):

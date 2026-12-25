@@ -2,6 +2,7 @@
 
 const BASE = "";
 let currentWorkflow = null;
+let currentProject = null;
 
 const el = (id) => document.getElementById(id);
 
@@ -9,6 +10,9 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
   const opts = { method, headers: { "Content-Type": "application/json", ...headers } };
   if (body) opts.body = JSON.stringify(body);
   const res = await fetch(BASE + path, opts);
+  if (res.status === 401) {
+    throw new Error("401 access key required. Reload the page and enter the shared key.");
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`${res.status} ${text}`);
@@ -32,8 +36,16 @@ async function loadHealth() {
 }
 
 async function loadWorkspaces() {
-  const ws = await api("/workspaces");
+  let ws = await api("/workspaces");
+  if (!ws.length) {
+    await api("/workspaces", {
+      method: "POST",
+      body: { name: "demo", user_email: "demo@proofgrid.local" },
+    });
+    ws = await api("/workspaces");
+  }
   const sel = el("workspace");
+  const previous = sel.value;
   sel.innerHTML = "";
   for (const w of ws) {
     const o = document.createElement("option");
@@ -41,84 +53,160 @@ async function loadWorkspaces() {
     o.textContent = `${w.name} (${w.user_email})`;
     sel.appendChild(o);
   }
+  if (previous && ws.some((w) => w.id === previous)) sel.value = previous;
   return ws;
 }
 
 el("createWs").onclick = async () => {
   const name = el("wsName").value.trim();
   if (!name) return;
-  await api("/workspaces", { method: "POST", body: { name, user_email: "demo@proofgrid.local" } });
-  el("wsName").value = "";
-  await loadWorkspaces();
+  try {
+    await api("/workspaces", { method: "POST", body: { name, user_email: "demo@proofgrid.local" } });
+    el("wsName").value = "";
+    await loadWorkspaces();
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+  }
 };
 
 el("addProject").onclick = async () => {
   const wsId = el("workspace").value;
+  if (!wsId) { el("projStatus").textContent = "Create or select a workspace first."; return; }
   const name = el("projName").value.trim() || "submitted-project";
   const path = el("projPath").value.trim();
   const file = el("projZip").files[0];
   let source = path;
-  if (file) {
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await fetch(BASE + "/uploads", { method: "POST", body: fd });
-    if (!res.ok) throw new Error("upload failed");
-    const info = await res.json();
-    source = info.saved_path;
+  try {
+    if (file) {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(BASE + "/uploads", { method: "POST", body: fd });
+      if (res.status === 401) throw new Error("401 access key required. Reload the page and enter the shared key.");
+      if (!res.ok) throw new Error(await res.text());
+      const info = await res.json();
+      source = info.saved_path;
+    }
+    if (!source) { el("projStatus").textContent = "Provide a project path under the allowed roots or upload a .zip."; return; }
+    const proj = await api("/projects", { method: "POST", body: { workspace_id: wsId, name, source_path: source, kind: file ? "archive" : "path" } });
+    el("projStatus").textContent = `Project added: ${proj.name} (${proj.kind})`;
+    el("runBtn").disabled = false;
+    currentProject = proj;
+  } catch (e) {
+    el("projStatus").textContent = `Error: ${e.message}`;
+    el("runBtn").disabled = true;
+    currentProject = null;
   }
-  const proj = await api("/projects", { method: "POST", body: { workspace_id: wsId, name, source_path: source, kind: file ? "archive" : "path" } });
-  el("projStatus").textContent = `Project added: ${proj.name} (${proj.kind})`;
-  el("runBtn").disabled = false;
-  currentProject = proj;
 };
 
-let currentProject = null;
-
 el("runBtn").onclick = async () => {
-  if (!currentProject) return;
+  await startWorkflow(currentProject);
+};
+
+async function startWorkflow(project) {
+  if (!project) return;
   el("runBtn").disabled = true;
   el("workflowView").classList.remove("hidden");
   el("taskList").innerHTML = "";
   el("reportArea").classList.add("hidden");
   el("approvalArea").classList.add("hidden");
   el("status").textContent = "Creating workflow…";
-  const wf = await api("/workflows", { method: "POST", body: { project_id: currentProject.id } });
-  currentWorkflow = wf;
-  el("status").textContent = "Running workflow…";
-  const result = await api(`/workflows/${wf.id}/run`, { method: "POST" });
-  currentWorkflow = result;
-  renderWorkflow(result);
-  pollWorkflow(wf.id);
-};
-
-el("cancelBtn").onclick = async () => {
-  if (!currentWorkflow) return;
-  await api(`/workflows/${currentWorkflow.id}/cancel`, { method: "POST" });
-  el("status").textContent = "Cancellation requested.";
-};
-
-el("approveBtn").onclick = async () => {
-  await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: true, decided_by: "human" } });
-  pollWorkflow(currentWorkflow.id);
-};
-el("rejectBtn").onclick = async () => {
-  await api(`/workflows/${currentWorkflow.id}/approve`, { method: "POST", body: { action: "release_publish", decision: false, decided_by: "human" } });
-  pollWorkflow(currentWorkflow.id);
-};
-
-async function pollWorkflow(id) {
-  const wf = await api(`/workflows/${id}`);
-  currentWorkflow = wf;
-  renderWorkflow(wf);
-  if (wf.status === "running" || wf.status === "pending") {
-    setTimeout(() => pollWorkflow(id), 1500);
+  try {
+    const wf = await api("/workflows", { method: "POST", body: { project_id: project.id } });
+    currentWorkflow = wf;
+    el("status").textContent = "Running workflow…";
+    const result = await api(`/workflows/${wf.id}/run`, { method: "POST" });
+    currentWorkflow = result;
+    renderWorkflow(result);
+    pollWorkflow(wf.id);
+    loadHistory();
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+    el("runBtn").disabled = false;
+    loadHistory();
   }
 }
 
-function badge(status) {
-  const map = { executed: "ok", verified: "ok", rejected: "bad", failed: "bad", awaiting_approval: "pending", running: "pending", pending: "pending", cancelled: "pending" };
-  const cls = map[status] || "";
-  return `<span class="badge ${cls}">${status}</span>`;
+async function runDemo(sourcePath, label) {
+  const buttons = [el("demoClean"), el("demoDefective")];
+  buttons.forEach((b) => { b.disabled = true; });
+  el("demoStatus").textContent = `Starting ${label} demo…`;
+  try {
+    const ws = (await loadWorkspaces())[0];
+    el("workspace").value = ws.id;
+    const proj = await api("/projects", {
+      method: "POST",
+      body: { workspace_id: ws.id, name: label, source_path: sourcePath, kind: "path" },
+    });
+    currentProject = proj;
+    el("projStatus").textContent = `Project added: ${proj.name} (${proj.kind})`;
+    el("runBtn").disabled = false;
+    await startWorkflow(proj);
+    el("demoStatus").textContent = `Demo run: ${label} (${sourcePath})`;
+  } catch (e) {
+    el("demoStatus").textContent = `Error: ${e.message}`;
+  } finally {
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
+el("demoClean").onclick = () => runDemo("evaluation/fixtures/clean_project", "clean_project");
+el("demoDefective").onclick = () => runDemo("evaluation/fixtures/defective_project", "defective_project");
+
+el("cancelBtn").onclick = async () => {
+  if (!currentWorkflow) return;
+  try {
+    await api(`/workflows/${currentWorkflow.id}/cancel`, { method: "POST" });
+    el("status").textContent = "Cancellation requested.";
+    pollWorkflow(currentWorkflow.id);
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+  }
+};
+
+async function decide(decision) {
+  if (!currentWorkflow) return;
+  try {
+    await api(`/workflows/${currentWorkflow.id}/approve`, {
+      method: "POST",
+      body: { action: "release_publish", decision, decided_by: "human" },
+    });
+    pollWorkflow(currentWorkflow.id);
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+  }
+}
+
+el("approveBtn").onclick = () => decide(true);
+el("rejectBtn").onclick = () => decide(false);
+
+async function pollWorkflow(id) {
+  try {
+    const wf = await api(`/workflows/${id}`);
+    currentWorkflow = wf;
+    renderWorkflow(wf);
+    if (wf.status === "running" || wf.status === "pending") {
+      setTimeout(() => pollWorkflow(id), 1500);
+    } else {
+      loadHistory();
+    }
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+  }
+}
+
+function badgeClass(status) {
+  return {
+    executed: "ok",
+    verified: "ok",
+    rejected: "bad",
+    failed: "bad",
+    awaiting_approval: "pending",
+    running: "pending",
+    pending: "pending",
+    cancelled: "pending",
+    completed: "ok",
+    blocked: "pending",
+  }[status] || "";
 }
 
 function renderWorkflow(wf) {
@@ -126,17 +214,15 @@ function renderWorkflow(wf) {
   el("statVerified").textContent = "—";
   el("statDecision").textContent = wf.status.toUpperCase();
   el("status").textContent = `Workflow ${wf.status}`;
-  loadTasks(idOf(wf));
-  loadEvidence(idOf(wf));
-  loadEvents(idOf(wf));
+  loadTasks(wf.id);
+  loadEvidence(wf.id);
+  loadEvents(wf.id);
 }
-
-function idOf(wf) { return wf.id; }
 
 async function loadTasks(id) {
   const tasks = await api(`/workflows/${id}/tasks`);
   el("statTasks").textContent = tasks.length;
-  const verified = tasks.filter(t => t.status === "verified" || t.status === "executed").length;
+  const verified = tasks.filter((t) => t.status === "verified" || t.status === "executed").length;
   el("statVerified").textContent = verified;
   const list = el("taskList");
   list.innerHTML = "";
@@ -153,9 +239,8 @@ async function loadTasks(id) {
     nameDiv.appendChild(nameStrong);
     nameDiv.appendChild(errDiv);
     const statusDiv = document.createElement("div");
-    const cls = { executed: "ok", verified: "ok", rejected: "bad", failed: "bad", awaiting_approval: "pending", running: "pending", pending: "pending", cancelled: "pending" }[t.status] || "";
     const badgeSpan = document.createElement("span");
-    badgeSpan.className = "badge " + cls;
+    badgeSpan.className = "badge " + badgeClass(t.status);
     badgeSpan.textContent = t.status;
     statusDiv.appendChild(badgeSpan);
     const retryDiv = document.createElement("div");
@@ -166,27 +251,31 @@ async function loadTasks(id) {
     li.appendChild(retryDiv);
     list.appendChild(li);
   }
-  const area = el("workflowView");
-  area.classList.remove("hidden");
-  if (wfStatusNeedsApproval(tasks)) {
+  el("workflowView").classList.remove("hidden");
+  if (tasks.some((t) => t.status === "awaiting_approval")) {
     el("approvalArea").classList.remove("hidden");
   }
-  if (tasks.some(t => t.status === "executed" && t.agent_name === "release_decision")) {
+  if (tasks.some((t) => t.status === "executed" && t.agent_name === "release_decision")) {
     showReport(id);
   }
 }
 
-let lastWorkflowId = null;
-function wfStatusNeedsApproval(tasks) {
-  return tasks.some(t => t.status === "awaiting_approval");
-}
-
 async function showReport(id) {
   const tasks = await api(`/workflows/${id}/tasks`);
-  const dec = tasks.find(t => t.agent_name === "release_decision");
+  const dec = tasks.find((t) => t.agent_name === "release_decision");
   if (!dec || !dec.output) return;
   const report = dec.output.report || dec.output;
   el("reportJson").textContent = JSON.stringify(report, null, 2);
+  let dl = document.getElementById("reportDl");
+  if (!dl) {
+    dl = document.createElement("a");
+    dl.id = "reportDl";
+    dl.className = "small";
+    dl.textContent = "⬇ Download report (Markdown)";
+    el("reportArea").appendChild(dl);
+  }
+  dl.href = `/workflows/${id}/report`;
+  dl.target = "_blank";
   el("reportArea").classList.remove("hidden");
   el("approvalArea").classList.add("hidden");
 }
@@ -222,12 +311,64 @@ async function loadEvidence(id) {
 }
 
 async function loadEvents(id) {
-  // server events endpoint not yet implemented; show tasks-derived mini log
-  const tasks = await api(`/workflows/${id}/tasks`);
+  const events = await api(`/workflows/${id}/events`);
   const box = el("eventLog");
-  const lines = tasks.map((t) => `[task] ${t.agent_name} → ${t.status}`);
+  const lines = events.map((e) => {
+    const t = (e.timestamp || "").replace("T", " ").slice(0, 19);
+    return `${t}  ${e.type}  ${JSON.stringify(e.payload)}`;
+  });
   box.textContent = lines.length ? lines.join("\n") : "no events yet";
 }
 
+async function loadHistory() {
+  const box = el("historyList");
+  try {
+    const rows = await api("/workflows?limit=20");
+    if (!rows.length) { box.textContent = "No workflows yet."; return; }
+    box.innerHTML = "";
+    for (const w of rows) {
+      const row = document.createElement("div");
+      row.className = "hist-row";
+      const status = document.createElement("span");
+      status.className = "badge " + badgeClass(w.status);
+      status.textContent = w.status;
+      const name = document.createElement("span");
+      name.className = "grow";
+      name.style.fontWeight = "600";
+      name.textContent = w.project_name || w.project_id;
+      const decision = document.createElement("span");
+      decision.textContent = w.decision ? `decision: ${w.decision}` : "";
+      const when = document.createElement("span");
+      when.className = "mono";
+      when.textContent = (w.created_at || "").replace("T", " ").slice(0, 19);
+      const view = document.createElement("button");
+      view.className = "small";
+      view.textContent = "View";
+      view.onclick = () => openWorkflow(w.id);
+      row.appendChild(status);
+      row.appendChild(name);
+      row.appendChild(decision);
+      row.appendChild(when);
+      row.appendChild(view);
+      box.appendChild(row);
+    }
+  } catch (e) {
+    box.textContent = `Error: ${e.message}`;
+  }
+}
+
+async function openWorkflow(id) {
+  try {
+    const wf = await api(`/workflows/${id}`);
+    currentWorkflow = wf;
+    renderWorkflow(wf);
+    if (wf.status === "running" || wf.status === "pending") pollWorkflow(id);
+  } catch (e) {
+    el("status").textContent = `Error: ${e.message}`;
+  }
+}
+
+el("shell").classList.remove("hidden");
 loadHealth();
-loadWorkspaces();
+loadWorkspaces().catch((e) => { el("status").textContent = `Error loading workspaces: ${e.message}`; });
+loadHistory();

@@ -1,24 +1,33 @@
+import glob
 import os
 import sys
 import tempfile
+import uuid
+
+# Set high workflow limit before any proofgrid module is imported, so the
+# active-workflow cap doesn't interfere with fresh per-test databases.
+os.environ.setdefault("PROOFGRID_MAX_WORKFLOWS", "1000")
+
+import pytest
 
 sys.path.insert(0, "src")
 
-from proofgrid.db.session import init_engine, session_local, Base
-from proofgrid.db.models import ToolCall  # ensure ToolCall is registered with Base.metadata
+from proofgrid.db.session import Base, init_engine, session_local
 from proofgrid.orchestration.engine import WorkflowEngine
 
 
-def setup_function(function):
-    db_path = os.path.join(tempfile.gettempdir(), f"proofgrid_test_{id(function)}.sqlite")
-    # Remove all SQLite-related files (main, WAL, SHM)
-    for suffix in ("", "-wal", "-shm"):
-        p = db_path + suffix
-        if os.path.exists(p):
-            os.remove(p)
+@pytest.fixture(autouse=True)
+def fresh_db():
+    """Give every test its own temporary SQLite database."""
+    db_path = os.path.join(tempfile.gettempdir(), f"proofgrid_test_{uuid.uuid4().hex}.sqlite")
+    for path in glob.glob(db_path + "*"):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
     engine = init_engine(f"sqlite:///{db_path}")
-    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    yield
 
 
 def engine_session():

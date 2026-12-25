@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,9 +49,8 @@ class ExecutionLog:
             payload=payload or {},
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
-        with self._lock:
-            with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(event.to_line() + "\n")
+        with self._lock, self.path.open("a", encoding="utf-8") as handle:
+            handle.write(event.to_line() + "\n")
         return event
 
     def read(self) -> list[Event]:
